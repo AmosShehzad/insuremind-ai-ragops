@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# IDEs
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs
+*.log
+logs/
+
+# Coverage and test reports
+.coverage
+htmlcov/
+coverage.xml
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+
+# Generated data and model artifacts
+*.model
+*.bin
+*.pt
+*.pth
+*.onnx
+
+# Docker generated data
+docker-data/
+volumes/
+
+# Keep the raw data directory available
+!data/raw/.gitkeep
