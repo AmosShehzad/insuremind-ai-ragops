@@ -12,6 +12,19 @@
       retries: 5
       start_period: 10s
 
+  embedding:
+    build:
+      context: ..
+      dockerfile: services/embedding/Dockerfile
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
   retrieval:
     build:
       context: ..
