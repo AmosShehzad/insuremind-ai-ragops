@@ -1,3 +1,0 @@
-pymupdf
-qdrant-client==1.12.1
-requests>=2.31,<3

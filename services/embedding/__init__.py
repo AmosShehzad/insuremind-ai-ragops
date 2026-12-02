@@ -1,1 +1,0 @@
-"""InsureMind embedding service."""
