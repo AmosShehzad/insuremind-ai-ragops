@@ -1,4 +1,4 @@
-﻿services:
+services:
   gateway:
     build:
       context: ..
@@ -42,6 +42,11 @@
     build:
       context: ..
       dockerfile: services/generation/Dockerfile
+    environment:
+      LLM_BASE_URL: "${LLM_BASE_URL:-http://mock-llm:8005}"
+      GROQ_API_KEY: "${GROQ_API_KEY:-}"
+      GROQ_MODEL: "${GROQ_MODEL:-openai/gpt-oss-120b}"
+      HTTP_TIMEOUT_SECONDS: "${HTTP_TIMEOUT_SECONDS:-30}"
     ports:
       - "8003:8003"
     healthcheck:
