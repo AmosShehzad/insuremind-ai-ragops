@@ -3,6 +3,11 @@ services:
     build:
       context: ..
       dockerfile: services/gateway/Dockerfile
+    environment:
+      EMBEDDING_URL: "${EMBEDDING_URL:-http://embedding:8001}"
+      RETRIEVAL_URL: "${RETRIEVAL_URL:-http://retrieval:8002}"
+      GENERATION_URL: "${GENERATION_URL:-http://generation:8003}"
+      HTTP_TIMEOUT_SECONDS: "${HTTP_TIMEOUT_SECONDS:-30}"
     ports:
       - "8000:8000"
     healthcheck:
