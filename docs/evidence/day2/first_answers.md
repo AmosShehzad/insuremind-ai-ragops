@@ -101,4 +101,8 @@ Citation pages in the response: 10, 5, 9, 1, and 7 (all cite Domestic-Air-Travel
 
 ## Bitcoin question behavior
 
+## Q: What is the price of Bitcoin today?
+**Day 2 (before R9):** abstained=false, sources=[travel policy chunks], answer echoed travel context.
+**Expected after R9 (Day 3):** abstained=true, sources=[], answer="INSUFFICIENT_CONTEXT".
+
 For What coverage does this policy provide for Bitcoin theft?, the gateway did not abstain (bstained=false). The mock response echoed unrelated context from the travel policy and returned travel-policy citations. It is still not reliably grounded for this out-of-scope question; the expected R9 fix is still needed.

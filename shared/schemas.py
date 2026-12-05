@@ -1,5 +1,5 @@
-﻿from typing import Literal, Optional
-from pydantic import BaseModel, Field
+from typing import Annotated, Literal, Optional
+from pydantic import BaseModel, Field, model_validator
 
 
 class HealthResponse(BaseModel):
@@ -71,13 +71,25 @@ class LLMChatResponse(BaseModel):
 
 
 class QueryRequest(BaseModel):
-    query: str = Field(..., min_length=1)
+    question: Optional[str] = Field(default=None, min_length=1)
+    query: Annotated[Optional[str], Field(min_length=1, deprecated=True)] = None
     top_k: int = Field(default=5, ge=1, le=50)
     request_id: Optional[str] = None
 
+    @model_validator(mode="after")
+    def _normalize(self):
+        question = self.question
+        query = self.__dict__["query"]
+        if question and query and question != query:
+            raise ValueError("Provide only one of 'question' or 'query'")
+        if not question and not query:
+            raise ValueError("One of 'question' or 'query' is required")
+        self.__dict__["question"] = question or query
+        return self
+
 
 class QueryResponse(BaseModel):
-    query: str
+    question: str
     answer: str
     citations: list[SourceCitation] = Field(default_factory=list)
     abstained: bool = False
@@ -98,3 +110,24 @@ class IngestionResponse(BaseModel):
     document_id: str
     chunks_indexed: int = Field(default=0, ge=0)
     message: Optional[str] = None
+
+
+class IngestResponse(BaseModel):
+    status: Literal["indexed", "duplicate", "failed"]
+    doc_id: str | None = None
+    doc_name: str | None = None
+    chunks: int = 0
+    error: str | None = None
+    request_id: str | None = None
+
+
+class DocumentInfo(BaseModel):
+    doc_id: str
+    doc_name: str
+    page_count: int
+    chunk_count: int
+    ingested_at: str
+
+
+class DocumentListResponse(BaseModel):
+    documents: list[DocumentInfo]

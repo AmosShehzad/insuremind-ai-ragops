@@ -1,0 +1,2 @@
+# JSONL schema (one JSON object per line):
+# {"id": integer, "category": "simple_factual|complex_conditional|cross_document|exclusions|unanswerable|irrelevant", "question": "string", "reference_answer": "string", "source_doc": "filename", "source_page": positive_integer, "verified_by": "amos", "verified_at": "YYYY-MM-DD"}

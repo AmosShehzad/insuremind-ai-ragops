@@ -131,7 +131,7 @@ async def query(payload: QueryRequest, response: Response) -> GatewayQueryRespon
             emb_resp = await client.post(
                 f"{embedding_url}/embed",
                 json={
-                    "texts": [payload.query],
+                    "texts": [payload.question],
                     "kind": "query",
                     "request_id": req_id,
                 },
@@ -155,7 +155,7 @@ async def query(payload: QueryRequest, response: Response) -> GatewayQueryRespon
             ret_resp = await client.post(
                 f"{retrieval_url}/retrieve",
                 json={
-                    "query": payload.query,
+                    "query": payload.question,
                     "top_k": payload.top_k,
                     "vector": query_vector,
                     "request_id": req_id,
@@ -171,7 +171,7 @@ async def query(payload: QueryRequest, response: Response) -> GatewayQueryRespon
 
         chunks = list(ret_data.get("chunks") or [])
         citations = _chunks_to_citations(chunks)
-        prompt_content = _format_context_and_prompt(payload.query, chunks)
+        prompt_content = _format_context_and_prompt(payload.question, chunks)
 
         # 3. Generation stage
         gen_start = time.perf_counter()
@@ -221,7 +221,7 @@ async def query(payload: QueryRequest, response: Response) -> GatewayQueryRespon
     )
 
     return GatewayQueryResponse(
-        query=payload.query,
+        question=payload.question,
         answer=answer,
         citations=citations,
         sources=citations,
