@@ -1,0 +1,10 @@
+﻿Category                 | Count | Minimum | Status
+-------------------------|-------|---------|--------
+simple_factual            |     5 |      15 | ⚠ (Rizwan covers 5 of 15; Amos covers 10)
+complex_conditional       |     0 |      10 | ⚠ (Amos)
+cross_document            |    10 |      10 | ✅
+exclusions                |     5 |       5 | ✅
+unanswerable              |     5 |       5 | ✅
+irrelevant                |     0 |       5 | ⚠ (Amos)
+-------------------------|-------|---------|--------
+TOTAL                     |    25 |      50 | (Day 5 combined)
