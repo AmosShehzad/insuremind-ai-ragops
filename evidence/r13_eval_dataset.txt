@@ -1,0 +1,5 @@
+R13 Evaluation Dataset Check (2026-12-06T16:08:15+05:00)
+Dataset File   : eval/dataset.jsonl
+Total Rows     : 25 (id 26..50, verified_by=rizwan)
+Category Split : simple_factual=5, cross_document=10, exclusions=5, unanswerable=5
+Check ExitCode : 0

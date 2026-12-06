@@ -1,0 +1,5 @@
+R12 Structured Logging Check (2026-12-06T16:05:26+05:00)
+Formatter     : JsonFormatter (shared/logging_utils.py)
+Fields        : timestamp, service, level, message, request_id, event, duration_ms, exception
+Secret Filter : REDACTED for password, secret, token, api_key, apikey, authorization
+Sample Log    : {"timestamp": "2026-12-06T11:04:50.307993+00:00", "service": "ingestion", "level": "INFO", "message": "r12 stage verification", "request_id": "r12-verify-001", "event": "stage_timing", "duration_ms": 12.45}

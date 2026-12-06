@@ -1,0 +1,5 @@
+R10 Persistence Check (2026-12-06T15:36:41+05:00)
+Collection    : policies_c512_o10
+Points Before : 63
+Points After  : 63
+Volumes       : qdrant_1_data, qdrant_2_data, qdrant_3_data (retained across down/up without -v)

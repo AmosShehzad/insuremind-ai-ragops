@@ -1,4 +1,4 @@
-﻿services:
+services:
   nginx:
     image: nginx:alpine
     volumes:
@@ -6,9 +6,10 @@
     ports:
       - "8081:8081"
     depends_on:
-      - gateway
+      gateway:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/health || curl -sf http://127.0.0.1:8080/health || exit 1"]
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8081/health || curl -sf http://127.0.0.1:8081/health || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 3
@@ -17,13 +18,21 @@
     build:
       context: ..
       dockerfile: services/gateway/Dockerfile
+    deploy:
+      replicas: 2
     environment:
       EMBEDDING_URL: "${EMBEDDING_URL:-http://embedding:8001}"
       RETRIEVAL_URL: "${RETRIEVAL_URL:-http://retrieval:8002}"
       GENERATION_URL: "${GENERATION_URL:-http://generation:8003}"
       HTTP_TIMEOUT_SECONDS: "${HTTP_TIMEOUT_SECONDS:-30}"
-    ports:
-      - "8000:8000"
+      TAU: "${TAU:-0.72}"
+    depends_on:
+      embedding:
+        condition: service_healthy
+      retrieval:
+        condition: service_healthy
+      generation:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
       interval: 10s
@@ -35,8 +44,8 @@
     build:
       context: ..
       dockerfile: services/embedding/Dockerfile
-    ports:
-      - "8001:8001"
+    deploy:
+      replicas: 2
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health', timeout=3)"]
       interval: 10s
@@ -48,10 +57,17 @@
     build:
       context: ..
       dockerfile: services/retrieval/Dockerfile
+    deploy:
+      replicas: 2
     environment:
       QDRANT_COLLECTION: "${QDRANT_COLLECTION:-policies_c512_o10}"
-    ports:
-      - "8002:8002"
+    depends_on:
+      qdrant-1:
+        condition: service_healthy
+      qdrant-2:
+        condition: service_healthy
+      qdrant-3:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health', timeout=3)"]
       interval: 10s
@@ -63,13 +79,17 @@
     build:
       context: ..
       dockerfile: services/generation/Dockerfile
+    deploy:
+      replicas: 2
     environment:
       LLM_BASE_URL: "${LLM_BASE_URL:-http://mock-llm:8005}"
       GROQ_API_KEY: "${GROQ_API_KEY:-}"
       GROQ_MODEL: "${GROQ_MODEL:-openai/gpt-oss-120b}"
       HTTP_TIMEOUT_SECONDS: "${HTTP_TIMEOUT_SECONDS:-30}"
-    ports:
-      - "8003:8003"
+      TAU: "${TAU:-0.72}"
+    depends_on:
+      mock-llm:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health', timeout=3)"]
       interval: 10s
@@ -90,18 +110,20 @@
     build:
       context: ..
       dockerfile: services/ingestion/Dockerfile
+    deploy:
+      replicas: 2
     environment:
       INGESTION_CHUNK_SIZE: "${INGESTION_CHUNK_SIZE:-512}"
       INGESTION_OVERLAP: "${INGESTION_OVERLAP:-51}"
       INGESTION_EMBED_BATCH: "${INGESTION_EMBED_BATCH:-32}"
       INGESTION_FOLDER: "${INGESTION_FOLDER:-data/raw}"
+      WORKER_INDEX: "${WORKER_INDEX:-0}"
+      WORKER_COUNT: "${WORKER_COUNT:-2}"
       QDRANT_COLLECTION: "${QDRANT_COLLECTION:-policies_c512_o10}"
       EMBEDDING_URL: "${EMBEDDING_URL:-http://embedding:8001}"
       QDRANT_URL: "${QDRANT_URL:-http://qdrant-1:6333}"
     volumes:
       - ../data:/app/data
-    ports:
-      - "8004:8004"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/health', timeout=3)"]
       interval: 10s

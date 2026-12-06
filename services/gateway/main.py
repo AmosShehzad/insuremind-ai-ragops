@@ -1,5 +1,6 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
+import asyncio
 import os
 import time
 import uuid
@@ -21,7 +22,10 @@ SERVICE_NAME = "gateway"
 DEFAULT_EMBEDDING_URL = "http://embedding:8001"
 DEFAULT_RETRIEVAL_URL = "http://retrieval:8002"
 DEFAULT_GENERATION_URL = "http://generation:8003"
+DEFAULT_TAU = 0.72
 INSUFFICIENT_CONTEXT_TOKEN = "INSUFFICIENT_CONTEXT"
+RETRY_BACKOFFS_S = (0.5, 1.0)
+MAX_RETRIES = 2
 
 logger = get_logger(SERVICE_NAME)
 app = FastAPI(title="InsureMind Gateway Service")
@@ -48,9 +52,141 @@ def _get_url(env_name: str, fallback: str) -> str:
 def _get_timeout_s() -> float:
     raw = os.getenv("HTTP_TIMEOUT_SECONDS", "30").strip()
     try:
-        return max(1.0, float(raw))
+        return max(0.5, float(raw))
     except ValueError:
         return 30.0
+
+
+def _get_tau() -> float:
+    raw = os.getenv("TAU", str(DEFAULT_TAU)).strip()
+    try:
+        return float(raw)
+    except ValueError:
+        return DEFAULT_TAU
+
+def _get_max_concurrency() -> int:
+    raw = os.getenv("GATEWAY_MAX_CONCURRENCY", "16").strip()
+    try:
+        return max(1, int(raw))
+    except ValueError:
+        return 16
+
+
+_QUERY_SEMAPHORE: asyncio.Semaphore | None = None
+_QUERY_SEMAPHORE_LIMIT: int | None = None
+
+
+def _get_query_semaphore() -> asyncio.Semaphore:
+    global _QUERY_SEMAPHORE, _QUERY_SEMAPHORE_LIMIT
+    limit = _get_max_concurrency()
+    if _QUERY_SEMAPHORE is None or _QUERY_SEMAPHORE_LIMIT != limit:
+        _QUERY_SEMAPHORE = asyncio.Semaphore(limit)
+        _QUERY_SEMAPHORE_LIMIT = limit
+    return _QUERY_SEMAPHORE
+
+
+async def _post_json_with_retries(
+    url: str,
+    json_body: dict[str, Any],
+    timeout_s: float,
+    request_id: str,
+    stage_name: str,
+) -> dict[str, Any]:
+    for attempt in range(MAX_RETRIES + 1):
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(min(timeout_s, 1.5), connect=min(1.0, timeout_s)), limits=httpx.Limits(max_keepalive_connections=0, keepalive_expiry=0.0), headers={"Connection": "close"}) as client:
+                resp = await client.post(url, json=json_body)
+            if resp.status_code >= 500:
+                if attempt < MAX_RETRIES:
+                    await asyncio.sleep(RETRY_BACKOFFS_S[attempt])
+                    continue
+                status_out = 503 if stage_name == "generation" else 502
+                raise HTTPException(
+                    status_code=status_out,
+                    detail={
+                        "error": "upstream_5xx",
+                        "stage": stage_name,
+                        "upstream_status": resp.status_code,
+                        "request_id": request_id,
+                    },
+                )
+            resp.raise_for_status()
+            return resp.json()
+        except httpx.TimeoutException as exc:
+            log_event(
+                logger,
+                "warning",
+                "retrying downstream call after timeout",
+                request_id=request_id,
+                stage=stage_name,
+                attempt=attempt + 1,
+                max_retries=MAX_RETRIES,
+            )
+            if attempt < MAX_RETRIES:
+                await asyncio.sleep(RETRY_BACKOFFS_S[attempt])
+                continue
+            raise HTTPException(
+                status_code=503 if stage_name == "generation" else 504,
+                detail={
+                    "error": "upstream_timeout",
+                    "stage": stage_name,
+                    "reason": str(exc),
+                    "request_id": request_id,
+                },
+            ) from exc
+        except httpx.HTTPStatusError as exc:
+            code = exc.response.status_code if exc.response is not None else 502
+            if code >= 500:
+                if attempt < MAX_RETRIES:
+                    await asyncio.sleep(RETRY_BACKOFFS_S[attempt])
+                    continue
+                status_out = 503 if stage_name == "generation" else 502
+                raise HTTPException(
+                    status_code=status_out,
+                    detail={
+                        "error": "upstream_5xx",
+                        "stage": stage_name,
+                        "upstream_status": code,
+                        "request_id": request_id,
+                    },
+                ) from exc
+            raise HTTPException(
+                status_code=502,
+                detail={
+                    "error": "upstream_http_error",
+                    "stage": stage_name,
+                    "upstream_status": code,
+                    "request_id": request_id,
+                },
+            ) from exc
+        except httpx.HTTPError as exc:
+            log_event(
+                logger,
+                "warning",
+                "retrying downstream call after transport error",
+                request_id=request_id,
+                stage=stage_name,
+                attempt=attempt + 1,
+                max_retries=MAX_RETRIES,
+            )
+            if attempt < MAX_RETRIES:
+                await asyncio.sleep(RETRY_BACKOFFS_S[attempt])
+                continue
+            status_out = 503 if stage_name == "generation" else 502
+            raise HTTPException(
+                status_code=status_out,
+                detail={
+                    "error": "upstream_unavailable",
+                    "stage": stage_name,
+                    "reason": str(exc),
+                    "request_id": request_id,
+                },
+            ) from exc
+
+    raise HTTPException(
+        status_code=503,
+        detail={"error": "upstream_unavailable", "stage": stage_name, "request_id": request_id},
+        )
 
 
 def _format_context_and_prompt(question: str, chunks: list[dict[str, Any]]) -> str:
@@ -64,7 +200,7 @@ def _format_context_and_prompt(question: str, chunks: list[dict[str, Any]]) -> s
             meta.get("source_file")
             or meta.get("document_id")
             or f"chunk_{idx}"
-        )
+                )
         page_val = meta.get("page")
         page_label = f"p.{page_val}" if page_val is not None else "p.?"
         text = str(chunk.get("text") or "").strip()
@@ -83,7 +219,7 @@ def _chunks_to_citations(chunks: list[dict[str, Any]]) -> list[SourceCitation]:
             meta.get("document_id")
             or meta.get("source_file")
             or f"doc-{idx + 1}"
-        )
+                )
         source_file = meta.get("source_file")
         page_raw = meta.get("page")
         page_int: int | None = None
@@ -105,7 +241,7 @@ def _chunks_to_citations(chunks: list[dict[str, Any]]) -> list[SourceCitation]:
                 section=str(section) if section else None,
                 chunk_id=chunk_id,
             )
-        )
+                )
     return citations
 
 
@@ -116,125 +252,124 @@ def health() -> HealthResponse:
 
 @app.post("/query", response_model=GatewayQueryResponse)
 async def query(payload: QueryRequest, response: Response) -> GatewayQueryResponse:
-    total_start = time.perf_counter()
-    req_id = payload.request_id or str(uuid.uuid4())
-    timeout_s = _get_timeout_s()
+    sem = _get_query_semaphore()
+    async with sem:
+        total_start = time.perf_counter()
+        req_id = payload.request_id or str(uuid.uuid4())
+        timeout_s = _get_timeout_s()
 
-    embedding_url = _get_url("EMBEDDING_URL", DEFAULT_EMBEDDING_URL)
-    retrieval_url = _get_url("RETRIEVAL_URL", DEFAULT_RETRIEVAL_URL)
-    generation_url = _get_url("GENERATION_URL", DEFAULT_GENERATION_URL)
+        embedding_url = _get_url("EMBEDDING_URL", DEFAULT_EMBEDDING_URL)
+        retrieval_url = _get_url("RETRIEVAL_URL", DEFAULT_RETRIEVAL_URL)
+        generation_url = _get_url("GENERATION_URL", DEFAULT_GENERATION_URL)
 
-    async with httpx.AsyncClient(timeout=timeout_s) as client:
         # 1. Embedding stage
         emb_start = time.perf_counter()
-        try:
-            emb_resp = await client.post(
-                f"{embedding_url}/embed",
-                json={
-                    "texts": [payload.question],
-                    "kind": "query",
-                    "request_id": req_id,
-                },
-            )
-            emb_resp.raise_for_status()
-            emb_data = emb_resp.json()
-        except httpx.TimeoutException as exc:
-            raise HTTPException(status_code=504, detail=f"Embedding service timed out: {exc}") from exc
-        except httpx.HTTPError as exc:
-            raise HTTPException(status_code=502, detail=f"Embedding service error: {exc}") from exc
+        emb_data = await _post_json_with_retries(
+                url=f"{embedding_url}/embed",
+                json_body={"texts": [payload.question], "kind": "query", "request_id": req_id},
+                timeout_s=timeout_s,
+                request_id=req_id,
+                stage_name="embedding",
+        )
         embedding_latency_ms = round((time.perf_counter() - emb_start) * 1000, 2)
 
         vectors = emb_data.get("embeddings") or []
         if not vectors or not isinstance(vectors[0], list):
-            raise HTTPException(status_code=502, detail="Embedding service returned no vector")
+                raise HTTPException(
+            status_code=502,
+                        detail={"error": "invalid_embedding_response", "stage": "embedding", "request_id": req_id},
+                )
         query_vector = [float(x) for x in vectors[0]]
 
         # 2. Retrieval stage
         ret_start = time.perf_counter()
-        try:
-            ret_resp = await client.post(
-                f"{retrieval_url}/retrieve",
-                json={
-                    "query": payload.question,
-                    "top_k": payload.top_k,
-                    "vector": query_vector,
-                    "request_id": req_id,
-                },
-            )
-            ret_resp.raise_for_status()
-            ret_data = ret_resp.json()
-        except httpx.TimeoutException as exc:
-            raise HTTPException(status_code=504, detail=f"Retrieval service timed out: {exc}") from exc
-        except httpx.HTTPError as exc:
-            raise HTTPException(status_code=502, detail=f"Retrieval service error: {exc}") from exc
+        ret_data = await _post_json_with_retries(
+                url=f"{retrieval_url}/retrieve",
+                json_body={
+            "query": payload.question,
+            "top_k": payload.top_k,
+            "vector": query_vector,
+            "request_id": req_id,
+        },
+                timeout_s=timeout_s,
+                request_id=req_id,
+                stage_name="retrieval",
+        )
         retrieval_latency_ms = round((time.perf_counter() - ret_start) * 1000, 2)
 
         chunks = list(ret_data.get("chunks") or [])
-        citations = _chunks_to_citations(chunks)
-        prompt_content = _format_context_and_prompt(payload.question, chunks)
+        tau = _get_tau()
+        scores = [float(c.get("score") or 0.0) for c in chunks]
+        max_score = max(scores) if scores else 0.0
+        below_tau = (len(chunks) == 0) or (max_score < tau)
 
-        # 3. Generation stage
-        gen_start = time.perf_counter()
-        try:
-            gen_resp = await client.post(
-                f"{generation_url}/generate",
-                json={
-                    "messages": [{"role": "user", "content": prompt_content}],
-                    "request_id": req_id,
-                },
-            )
-            gen_resp.raise_for_status()
-            gen_data = gen_resp.json()
-        except httpx.TimeoutException as exc:
-            raise HTTPException(status_code=504, detail=f"Generation service timed out: {exc}") from exc
-        except httpx.HTTPError as exc:
-            raise HTTPException(status_code=502, detail=f"Generation service error: {exc}") from exc
-        generation_latency_ms = round((time.perf_counter() - gen_start) * 1000, 2)
+        if below_tau:
+                generation_latency_ms = 0.0
+                answer = INSUFFICIENT_CONTEXT_TOKEN
+                citations = []
+                abstained = True
+        else:
+                citations = _chunks_to_citations(chunks)
+                prompt_content = _format_context_and_prompt(payload.question, chunks)
 
-    answer = str(gen_data.get("reply") or "").strip()
-    abstained = bool(gen_data.get("abstained")) or (INSUFFICIENT_CONTEXT_TOKEN in answer.upper())
-    if abstained:
-        answer = INSUFFICIENT_CONTEXT_TOKEN
-        citations = []
+                # 3. Generation stage
+                gen_start = time.perf_counter()
+                gen_data = await _post_json_with_retries(
+            url=f"{generation_url}/generate",
+            json_body={
+                "messages": [{"role": "user", "content": prompt_content}],
+                "request_id": req_id,
+            },
+            timeout_s=timeout_s,
+            request_id=req_id,
+            stage_name="generation",
+                )
+                generation_latency_ms = round((time.perf_counter() - gen_start) * 1000, 2)
 
-    total_latency_ms = round((time.perf_counter() - total_start) * 1000, 2)
+                answer = str(gen_data.get("reply") or "").strip()
+                abstained = bool(gen_data.get("abstained")) or (INSUFFICIENT_CONTEXT_TOKEN in answer.upper())
+                if abstained:
+                        answer = INSUFFICIENT_CONTEXT_TOKEN
+                        citations = []
 
-    response.headers["X-Request-ID"] = req_id
-    response.headers["X-Embedding-Latency-Ms"] = str(embedding_latency_ms)
-    response.headers["X-Retrieval-Latency-Ms"] = str(retrieval_latency_ms)
-    response.headers["X-Generation-Latency-Ms"] = str(generation_latency_ms)
-    response.headers["X-Total-Latency-Ms"] = str(total_latency_ms)
+        total_latency_ms = round((time.perf_counter() - total_start) * 1000, 2)
 
-    log_event(
-        logger,
-        "info",
-        "completed gateway query orchestration",
-        request_id=req_id,
-        top_k=payload.top_k,
-        chunks_count=len(chunks),
-        citations_count=len(citations),
-        abstained=abstained,
-        embedding_latency_ms=embedding_latency_ms,
-        retrieval_latency_ms=retrieval_latency_ms,
-        generation_latency_ms=generation_latency_ms,
-        total_latency_ms=total_latency_ms,
-    )
+        response.headers["X-Request-ID"] = req_id
+        response.headers["X-Embedding-Latency-Ms"] = str(embedding_latency_ms)
+        response.headers["X-Retrieval-Latency-Ms"] = str(retrieval_latency_ms)
+        response.headers["X-Generation-Latency-Ms"] = str(generation_latency_ms)
+        response.headers["X-Total-Latency-Ms"] = str(total_latency_ms)
 
-    return GatewayQueryResponse(
-        question=payload.question,
-        answer=answer,
-        citations=citations,
-        sources=citations,
-        abstained=abstained,
-        request_id=req_id,
-        total_latency_ms=total_latency_ms,
-        embedding_latency_ms=embedding_latency_ms,
-        retrieval_latency_ms=retrieval_latency_ms,
-        generation_latency_ms=generation_latency_ms,
-        timings=StageTimings(
-            embedding_latency_ms=embedding_latency_ms,
-            retrieval_latency_ms=retrieval_latency_ms,
-            generation_latency_ms=generation_latency_ms,
-            total_latency_ms=total_latency_ms,
-        ),
-    )
+        log_event(
+                logger,
+                "info",
+                "completed gateway query orchestration",
+                request_id=req_id,
+                top_k=payload.top_k,
+                chunks_count=len(chunks),
+                citations_count=len(citations),
+                abstained=abstained,
+                embedding_latency_ms=embedding_latency_ms,
+                retrieval_latency_ms=retrieval_latency_ms,
+                generation_latency_ms=generation_latency_ms,
+                total_latency_ms=total_latency_ms,
+        )
+
+        return GatewayQueryResponse(
+                question=payload.question,
+                answer=answer,
+                citations=citations,
+                sources=citations,
+                abstained=abstained,
+                request_id=req_id,
+                total_latency_ms=total_latency_ms,
+                embedding_latency_ms=embedding_latency_ms,
+                retrieval_latency_ms=retrieval_latency_ms,
+                generation_latency_ms=generation_latency_ms,
+                timings=StageTimings(
+                        embedding_latency_ms=embedding_latency_ms,
+                        retrieval_latency_ms=retrieval_latency_ms,
+                        generation_latency_ms=generation_latency_ms,
+                        total_latency_ms=total_latency_ms,
+                ),
+        )

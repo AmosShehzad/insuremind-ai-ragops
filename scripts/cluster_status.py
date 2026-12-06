@@ -1,74 +1,62 @@
-"""Print Qdrant peer, shard distribution, and health information."""
-
 from __future__ import annotations
 
 import json
 import os
 import sys
-from urllib.parse import quote
-
-import requests
-
-
-QDRANT_URL = "http://localhost:6333"
-COLLECTION_NAME = os.getenv("QDRANT_COLLECTION", "policies_c500_o50")
+import urllib.error
+import urllib.request
 
 
-def _raise_for_response(response: requests.Response) -> None:
-    try:
-        response.raise_for_status()
-    except requests.HTTPError:
-        print(f"HTTP response body:\n{response.text}", file=sys.stderr)
-        raise
+def get_json(url: str, timeout: float = 5.0) -> dict:
+    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
 
 
 def main() -> int:
+    qdrant_url = os.getenv("QDRANT_URL", "http://localhost:6333").rstrip("/")
+    collection = os.getenv("QDRANT_COLLECTION", "policies_c512_o10")
+
     try:
-        cluster_response = requests.get(f"{QDRANT_URL}/cluster", timeout=10)
-        _raise_for_response(cluster_response)
-        cluster_payload = cluster_response.json()
-        cluster = cluster_payload.get("result", {})
-        peers = cluster.get("peers", {})
-        peer_items = peers.items() if isinstance(peers, dict) else enumerate(peers)
-
-        peer_details: list[tuple[str, str]] = []
-        for peer_id, peer in peer_items:
-            uri = peer.get("uri", "unknown") if isinstance(peer, dict) else str(peer)
-            peer_details.append((str(peer_id), uri))
-
-        print(f"Peer count: {len(peer_details)}")
-        print("Peer URIs:")
-        for peer_id, uri in peer_details:
-            print(f"  {peer_id}: {uri}")
-
-        collection_url = (
-            f"{QDRANT_URL}/collections/{quote(COLLECTION_NAME, safe='')}/cluster"
-        )
-        shard_response = requests.get(collection_url, timeout=10)
-        _raise_for_response(shard_response)
-        shard_info = shard_response.json().get("result", {})
-        distribution = {
-            "local_shards": shard_info.get("local_shards", []),
-            "remote_shards": shard_info.get("remote_shards", []),
-            "shard_transfers": shard_info.get("shard_transfers", []),
-        }
-        print("Shard distribution:")
-        print(json.dumps(distribution, indent=2))
-
-        health_response = requests.get(f"{QDRANT_URL}/readyz", timeout=10)
-        _raise_for_response(health_response)
-        health = health_response.text.strip() or "ready"
-        print(f"Health: HTTP {health_response.status_code} ({health})")
-        print(f"Cluster status: {cluster_payload.get('status', 'unknown')}")
-        return 0
-    except Exception as error:
-        if not isinstance(error, requests.HTTPError):
-            response = getattr(error, "response", None)
-            body = getattr(response, "text", None) if response is not None else None
-            if body:
-                print(f"HTTP response body:\n{body}", file=sys.stderr)
-        print(f"Error: {error}", file=sys.stderr)
+        cluster_data = get_json(f"{qdrant_url}/cluster")
+        col_data = get_json(f"{qdrant_url}/collections/{collection}")
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, json.JSONDecodeError) as exc:
+        print(f"ERROR querying Qdrant at {qdrant_url}: {exc}", file=sys.stderr)
         return 1
+
+    cluster_res = cluster_data.get("result") or {}
+    peers = cluster_res.get("peers") or {}
+    raft_info = cluster_res.get("raft_info") or {}
+
+    print("=== QDRANT CLUSTER PEERS ===")
+    print(f"Status : {cluster_res.get('status')}")
+    print(f"Leader : {raft_info.get('leader')} | Role: {raft_info.get('role')} | Term: {raft_info.get('term')}")
+    for peer_id, info in peers.items():
+        print(f"  - peer_id={peer_id} uri={info.get('uri')}")
+
+    col_res = col_data.get("result") or {}
+    params = (col_res.get("config") or {}).get("params") or {}
+    print(f"\n=== COLLECTION: {collection} ===")
+    print(f"Status             : {col_res.get('status')}")
+    print(f"Points Count       : {col_res.get('points_count')}")
+    print(f"Shard Number       : {params.get('shard_number')}")
+    print(f"Replication Factor : {params.get('replication_factor')}")
+
+    try:
+        info_data = get_json(f"{qdrant_url}/collections/{collection}/cluster")
+        info_res = info_data.get("result") or {}
+        shards = info_res.get("shards") or []
+        print("\n=== SHARDS & REPLICA LOCATIONS ===")
+        for shard in shards:
+            shard_id = shard.get("shard_id")
+            replicas = shard.get("replicas") or []
+            print(f"  Shard {shard_id} (replicas={len(replicas)}):")
+            for rep in replicas:
+                print(f"    - peer_id={rep.get('peer_id')} state={rep.get('state')}")
+    except Exception as exc:
+        print(f"\n(Shard replica detail endpoint note: {exc})")
+
+    return 0
 
 
 if __name__ == "__main__":
