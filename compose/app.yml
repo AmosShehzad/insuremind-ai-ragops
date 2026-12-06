@@ -1,4 +1,4 @@
-services:
+﻿services:
   nginx:
     image: nginx:alpine
     volumes:
@@ -98,6 +98,8 @@ services:
       QDRANT_COLLECTION: "${QDRANT_COLLECTION:-policies_c512_o10}"
       EMBEDDING_URL: "${EMBEDDING_URL:-http://embedding:8001}"
       QDRANT_URL: "${QDRANT_URL:-http://qdrant-1:6333}"
+    volumes:
+      - ../data:/app/data
     ports:
       - "8004:8004"
     healthcheck:
