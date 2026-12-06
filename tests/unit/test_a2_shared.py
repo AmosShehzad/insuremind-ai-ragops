@@ -53,9 +53,9 @@ def test_all_schemas_build_valid_objects():
     msg = ChatMessage(role="user", content="Summarize motor coverage.")
     llm_req = LLMChatRequest(messages=[msg], request_id="req-1")
     llm_res = LLMChatResponse(reply="Motor policy covers collision.", model="mock-llm", latency_ms=25.0)
-    q_req = QueryRequest(query="What risks are covered?", top_k=5, request_id="req-1")
+    q_req = QueryRequest(question="What risks are covered?", top_k=5, request_id="req-1")
     q_res = QueryResponse(
-        query="What risks are covered?",
+        question="What risks are covered?",
         answer="Motor policy covers collision.",
         citations=[citation],
         abstained=False,

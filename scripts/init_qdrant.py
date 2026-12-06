@@ -11,7 +11,7 @@ from qdrant_client import QdrantClient, models
 
 
 QDRANT_URL = "http://localhost:6333"
-COLLECTION_NAME = os.getenv("QDRANT_COLLECTION", "policies_c500_o50")
+COLLECTION_NAME = os.getenv("QDRANT_COLLECTION", "policies_c512_o10")
 VECTOR_SIZE = 384
 SHARD_NUMBER = 3
 REPLICATION_FACTOR = 2

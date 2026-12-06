@@ -17,9 +17,11 @@ class FakeVector:
 class FakeTextEmbedding:
     def __init__(self, model_name: str):
         self.model_name = model_name
+        self.embedded_texts: list[str] = []
 
     def embed(self, texts: list[str]):
         for text in texts:
+            self.embedded_texts.append(text)
             digest = hashlib.sha256(text.encode("utf-8")).digest()
             yield FakeVector(float(int.from_bytes(digest[:4], "big")))
 
@@ -40,6 +42,13 @@ def test_health(client: TestClient) -> None:
         "model": "BAAI/bge-small-en-v1.5",
         "dim": 384,
     }
+
+
+def test_model_is_warmed_during_startup(client: TestClient) -> None:
+    model = embedding_main.app.state.model
+
+    assert client.get("/health").status_code == 200
+    assert model.embedded_texts == ["InsureMind embedding warmup."]
 
 
 def test_embed_passage(client: TestClient) -> None:

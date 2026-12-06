@@ -20,7 +20,7 @@ from shared.schemas import (
 
 SERVICE_NAME = "retrieval"
 DEFAULT_QDRANT_URL = "http://qdrant-1:6333"
-DEFAULT_COLLECTION = "policies_c500_o50"
+DEFAULT_COLLECTION = "policies_c512_o10"
 DEFAULT_EMBEDDING_URL = "http://embedding:8001"
 EXPECTED_DIM = int(os.getenv("EMBEDDING_DIM", os.getenv("EMBEDDING_DIMENSION", "384")))
 

@@ -12,12 +12,16 @@ services:
       - "6335:6335"
     volumes:
       - qdrant_1_data:/qdrant/storage
-    healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://localhost:6333/readyz"]
+    healthcheck: &qdrant-healthcheck
+      test:
+        [
+          "CMD-SHELL",
+          "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333 && printf \"GET /healthz HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3'",
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 10s
+      start_period: 30s
 
   qdrant-2:
     image: qdrant/qdrant:v1.12.4
@@ -27,9 +31,11 @@ services:
     entrypoint: ["./entrypoint.sh"]
     command: ["--bootstrap", "http://qdrant-1:6335"]
     depends_on:
-      - qdrant-1
+      qdrant-1:
+        condition: service_healthy
     volumes:
       - qdrant_2_data:/qdrant/storage
+    healthcheck: *qdrant-healthcheck
 
   qdrant-3:
     image: qdrant/qdrant:v1.12.4
@@ -39,9 +45,11 @@ services:
     entrypoint: ["./entrypoint.sh"]
     command: ["--bootstrap", "http://qdrant-1:6335"]
     depends_on:
-      - qdrant-1
+      qdrant-1:
+        condition: service_healthy
     volumes:
       - qdrant_3_data:/qdrant/storage
+    healthcheck: *qdrant-healthcheck
 
 volumes:
   qdrant_1_data:

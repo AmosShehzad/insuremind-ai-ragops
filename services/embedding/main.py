@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 import time
 import uuid
@@ -45,7 +46,17 @@ class EmbedRequest(BaseModel):
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
-    application.state.model = TextEmbedding(model_name=MODEL_NAME)
+    warmup_started = time.perf_counter()
+    model = TextEmbedding(model_name=MODEL_NAME)
+    await asyncio.to_thread(lambda: list(model.embed(["InsureMind embedding warmup."])))
+    log_event(
+        logger,
+        "info",
+        "warmed embedding model",
+        event="model_warmup_completed",
+        warmup_duration_ms=round((time.perf_counter() - warmup_started) * 1000, 2),
+    )
+    application.state.model = model
     yield
 
 

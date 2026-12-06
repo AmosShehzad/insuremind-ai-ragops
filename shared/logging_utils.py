@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import json
 import logging
 import os
+import sys
 from typing import Any, Optional
 
 request_id_var: ContextVar[Optional[str]] = ContextVar("request_id", default=None)
@@ -53,7 +54,7 @@ def get_logger(service_name: str, level: Optional[str] = None) -> logging.Logger
     logger.propagate = False
 
     if not logger.handlers:
-        handler = logging.StreamHandler()
+        handler = logging.StreamHandler(sys.stdout)
         handler.setFormatter(JsonFormatter(service_name=service_name))
         logger.addHandler(handler)
 
