@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import os
 import re
@@ -18,6 +18,8 @@ DEFAULT_MOCK_LLM_URL = "http://mock-llm:8005"
 DEFAULT_GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
 INSUFFICIENT_CONTEXT_TOKEN = "INSUFFICIENT_CONTEXT"
+RETRY_BACKOFFS_S = (0.5, 1.0)
+MAX_RETRIES = 2
 
 SYSTEM_PROMPT = """You are InsureMind AI, a strict insurance policy assistant.
 Follow these rules strictly:
@@ -47,6 +49,102 @@ class GenerationResponse(LLMChatResponse):
     citations: list[ParsedCitation] = Field(default_factory=list)
     abstained: bool = False
     usage: TokenUsage = Field(default_factory=TokenUsage)
+
+
+def _get_timeout_s() -> float:
+    raw = os.getenv("HTTP_TIMEOUT_SECONDS", os.getenv("LLM_TIMEOUT_SECONDS", "30")).strip()
+    try:
+        return max(0.5, float(raw))
+    except ValueError:
+        return 30.0
+
+
+def _post_with_bounded_retries_sync(
+    url: str,
+    headers: dict[str, str],
+    json_body: dict[str, Any],
+    timeout_s: float,
+    request_id: str,
+    target_name: str,
+) -> dict[str, Any]:
+    last_kind = "error"
+    last_detail = f"{target_name} unavailable"
+
+    for attempt in range(MAX_RETRIES + 1):
+        try:
+            with httpx.Client(timeout=httpx.Timeout(min(timeout_s, 1.5), connect=min(1.0, timeout_s)), limits=httpx.Limits(max_keepalive_connections=0, keepalive_expiry=0.0), headers={"Connection": "close"}) as client:
+                resp = client.post(url, headers=headers, json=json_body)
+            if resp.status_code >= 500:
+                last_kind = "5xx"
+                last_detail = f"{target_name} returned HTTP {resp.status_code}"
+                if attempt < MAX_RETRIES:
+                    time.sleep(RETRY_BACKOFFS_S[attempt])
+                    continue
+                raise HTTPException(
+                    status_code=503,
+                    detail={"error": "upstream_unavailable", "service": target_name, "reason": last_detail, "request_id": request_id},
+                )
+            resp.raise_for_status()
+            return resp.json()
+        except httpx.TimeoutException as exc:
+            last_kind = "timeout"
+            last_detail = f"{target_name} timed out"
+            log_event(
+                logger,
+                "warning",
+                "retrying upstream call after timeout",
+                request_id=request_id,
+                target=target_name,
+                attempt=attempt + 1,
+                max_retries=MAX_RETRIES,
+            )
+            if attempt < MAX_RETRIES:
+                time.sleep(RETRY_BACKOFFS_S[attempt])
+                continue
+            raise HTTPException(
+                status_code=504,
+                detail={"error": "upstream_timeout", "service": target_name, "reason": f"{last_detail}: {exc}", "request_id": request_id},
+            ) from exc
+        except httpx.HTTPStatusError as exc:
+            status_code = exc.response.status_code if exc.response is not None else 502
+            if status_code >= 500:
+                last_kind = "5xx"
+                last_detail = f"{target_name} returned HTTP {status_code}"
+                if attempt < MAX_RETRIES:
+                    time.sleep(RETRY_BACKOFFS_S[attempt])
+                    continue
+                raise HTTPException(
+                    status_code=503,
+                    detail={"error": "upstream_unavailable", "service": target_name, "reason": last_detail, "request_id": request_id},
+                ) from exc
+            raise HTTPException(
+                status_code=502,
+                detail={"error": "bad_gateway", "service": target_name, "reason": f"{target_name} HTTP {status_code}", "request_id": request_id},
+            ) from exc
+        except httpx.HTTPError as exc:
+            last_kind = "5xx"
+            last_detail = f"{target_name} connection error"
+            log_event(
+                logger,
+                "warning",
+                "retrying upstream call after connection error",
+                request_id=request_id,
+                target=target_name,
+                attempt=attempt + 1,
+                max_retries=MAX_RETRIES,
+            )
+            if attempt < MAX_RETRIES:
+                time.sleep(RETRY_BACKOFFS_S[attempt])
+                continue
+            raise HTTPException(
+                status_code=503,
+                detail={"error": "upstream_unavailable", "service": target_name, "reason": f"{last_detail}: {exc}", "request_id": request_id},
+            ) from exc
+
+    raise HTTPException(
+        status_code=503 if last_kind == "5xx" else 504,
+        detail={"error": "upstream_error", "service": target_name, "reason": last_detail, "request_id": request_id},
+    )
 
 
 def resolve_llm_base_url() -> str:
@@ -145,19 +243,21 @@ def call_mock_llm(
         "messages": built_messages,
         "request_id": request_id,
     }
-    try:
-        with httpx.Client(timeout=timeout_s) as client:
-            resp = client.post(chat_url, json=req_body)
-            resp.raise_for_status()
-            data = resp.json()
-    except httpx.TimeoutException as exc:
-        raise HTTPException(status_code=504, detail=f"Mock LLM timed out: {exc}") from exc
-    except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail=f"Mock LLM request failed: {exc}") from exc
+    data = _post_with_bounded_retries_sync(
+        url=chat_url,
+        headers={"Content-Type": "application/json"},
+        json_body=req_body,
+        timeout_s=timeout_s,
+        request_id=request_id,
+        target_name="mock-llm",
+    )
 
     reply = str(data.get("reply") or "").strip()
     if not reply:
-        raise HTTPException(status_code=502, detail="Mock LLM returned an empty reply")
+        raise HTTPException(
+            status_code=502,
+            detail={"error": "empty_upstream_reply", "service": "mock-llm", "request_id": request_id},
+        )
 
     model_name = str(data.get("model") or "mock-llm")
     usage = extract_usage(data.get("usage"), built_messages, reply)
@@ -167,13 +267,14 @@ def call_mock_llm(
 def call_groq(
     base_url: str,
     built_messages: list[dict[str, str]],
+    request_id: str,
     timeout_s: float,
 ) -> tuple[str, str, TokenUsage]:
     api_key = os.getenv("GROQ_API_KEY", "").strip()
     if not api_key:
         raise HTTPException(
-            status_code=500,
-            detail="GROQ_API_KEY is not set for Groq LLM_BASE_URL",
+            status_code=503,
+            detail={"error": "missing_api_key", "service": "groq", "request_id": request_id},
         )
 
     model_name = (
@@ -192,27 +293,23 @@ def call_groq(
         "temperature": 0.1,
     }
 
-    try:
-        with httpx.Client(timeout=timeout_s) as client:
-            resp = client.post(chat_url, headers=headers, json=req_body)
-            resp.raise_for_status()
-            data = resp.json()
-    except httpx.TimeoutException as exc:
-        raise HTTPException(status_code=504, detail=f"Groq request timed out: {exc}") from exc
-    except httpx.HTTPStatusError as exc:
-        body_snippet = exc.response.text[:300] if exc.response is not None else str(exc)
-        raise HTTPException(
-            status_code=502,
-            detail=f"Groq API error ({exc.response.status_code if exc.response else 'unknown'}): {body_snippet}",
-        ) from exc
-    except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail=f"Groq request failed: {exc}") from exc
+    data = _post_with_bounded_retries_sync(
+        url=chat_url,
+        headers=headers,
+        json_body=req_body,
+        timeout_s=timeout_s,
+        request_id=request_id,
+        target_name="groq",
+    )
 
     choices = data.get("choices") or []
     message_obj = choices[0].get("message", {}) if choices and isinstance(choices[0], dict) else {}
     reply = str(message_obj.get("content") or "").strip()
     if not reply:
-        raise HTTPException(status_code=502, detail="Groq returned an empty message content")
+        raise HTTPException(
+            status_code=502,
+            detail={"error": "empty_upstream_reply", "service": "groq", "request_id": request_id},
+        )
 
     actual_model = str(data.get("model") or model_name)
     usage = extract_usage(data.get("usage"), built_messages, reply)
@@ -229,13 +326,14 @@ def generate(payload: LLMChatRequest, response: Response) -> GenerationResponse:
     start = time.perf_counter()
     request_id = payload.request_id or str(uuid.uuid4())
     base_url = resolve_llm_base_url()
-    timeout_s = float(os.getenv("HTTP_TIMEOUT_SECONDS", os.getenv("LLM_TIMEOUT_SECONDS", "30")))
+    timeout_s = _get_timeout_s()
     built_messages = build_messages(payload)
 
     if is_groq_url(base_url):
         reply, model_name, usage = call_groq(
             base_url=base_url,
             built_messages=built_messages,
+            request_id=request_id,
             timeout_s=timeout_s,
         )
     else:

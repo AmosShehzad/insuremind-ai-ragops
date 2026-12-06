@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
+import hashlib
 import os
 from pathlib import Path
 import time
@@ -26,7 +27,21 @@ QDRANT_URL = os.getenv("QDRANT_URL", DEFAULT_QDRANT_URL).rstrip("/")
 QDRANT_COLLECTION = os.getenv("QDRANT_COLLECTION", "policies_c512_o10")
 INGESTION_CHUNK_SIZE = int(os.getenv("INGESTION_CHUNK_SIZE", "512"))
 INGESTION_OVERLAP = int(os.getenv("INGESTION_OVERLAP", "51"))
+WORKER_INDEX = int(os.getenv("WORKER_INDEX", "0"))
+WORKER_COUNT = max(1, int(os.getenv("WORKER_COUNT", "1")))
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+
+
+def owns_file_partition(
+    pdf_path: Path,
+    worker_index: int = WORKER_INDEX,
+    worker_count: int = WORKER_COUNT,
+) -> bool:
+    if worker_count <= 1:
+        return True
+    partition_key = pdf_path.name.encode("utf-8")
+    digest_int = int(hashlib.sha256(partition_key).hexdigest(), 16)
+    return (digest_int % worker_count) == (worker_index % worker_count)
 
 
 class FolderIngestRequest(BaseModel):
@@ -103,7 +118,12 @@ def _internal_error_response(request_id: str, event: str, exc: Exception) -> JSO
 def health(request: Request) -> dict[str, str] | JSONResponse:
     request_id, started_at = _begin_request(request)
     try:
-        return {"status": "ok", "service": "ingestion"}
+        return {
+            "status": "ok",
+            "service": "ingestion",
+            "worker_index": str(WORKER_INDEX),
+            "worker_count": str(WORKER_COUNT),
+        }
     except Exception as exc:
         return _internal_error_response(request_id, "health", exc)
     finally:
@@ -204,11 +224,23 @@ async def ingest_folder(
         results: dict[str, list[dict]] = {
             "indexed": [],
             "duplicates": [],
+            "skipped": [],
             "failed": [],
         }
         files = sorted(path for path in folder.glob(pattern) if path.is_file())
 
         for pdf_path in files:
+            if not owns_file_partition(pdf_path, WORKER_INDEX, WORKER_COUNT):
+                results["skipped"].append(
+                    {
+                        "status": "skipped",
+                        "doc_name": pdf_path.name,
+                        "worker_index": WORKER_INDEX,
+                        "worker_count": WORKER_COUNT,
+                    }
+                )
+                continue
+
             file_started_at = time.perf_counter()
             status = "failed"
             try:
@@ -260,6 +292,8 @@ async def ingest_folder(
                     event="folder_file_completed",
                     filename=pdf_path.name,
                     outcome=status,
+                    worker_index=WORKER_INDEX,
+                    worker_count=WORKER_COUNT,
                     duration_ms=round(
                         (time.perf_counter() - file_started_at) * 1000,
                         2,

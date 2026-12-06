@@ -29,7 +29,7 @@ services:
       QDRANT__CLUSTER__ENABLED: "true"
       QDRANT__CLUSTER__P2P__PORT: "6335"
     entrypoint: ["./entrypoint.sh"]
-    command: ["--bootstrap", "http://qdrant-1:6335"]
+    command: ["--uri", "http://qdrant-2:6335", "--bootstrap", "http://qdrant-1:6335"]
     depends_on:
       qdrant-1:
         condition: service_healthy
@@ -43,7 +43,7 @@ services:
       QDRANT__CLUSTER__ENABLED: "true"
       QDRANT__CLUSTER__P2P__PORT: "6335"
     entrypoint: ["./entrypoint.sh"]
-    command: ["--bootstrap", "http://qdrant-1:6335"]
+    command: ["--uri", "http://qdrant-3:6335", "--bootstrap", "http://qdrant-1:6335"]
     depends_on:
       qdrant-1:
         condition: service_healthy
