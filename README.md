@@ -23,7 +23,7 @@ The gateway accepts the legacy `query` field as an alias for `question` for back
 
 ## Development Status
 
-Day 1 — Project setup and walking skeleton.
+Day 4 ï¿½ Observability implementation, with metrics, Grafana, Loki/Alloy, alerts, and a 50-question evaluation dataset.
 
 ## Evaluation Dataset
 

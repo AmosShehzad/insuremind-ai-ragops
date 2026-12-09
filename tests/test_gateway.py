@@ -11,6 +11,7 @@ from services.gateway import main as gateway_main
 class FakeResponse:
     def __init__(self, data: dict[str, Any]) -> None:
         self._data = data
+        self.status_code = 200
 
     def raise_for_status(self) -> None:
         pass
@@ -20,7 +21,7 @@ class FakeResponse:
 
 
 class FakeAsyncClient:
-    def __init__(self, timeout: float) -> None:
+    def __init__(self, timeout: float, **kwargs: Any) -> None:
         pass
 
     async def __aenter__(self) -> FakeAsyncClient:

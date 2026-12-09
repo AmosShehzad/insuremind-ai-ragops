@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: InsureMind
+    orgId: 1
+    folder: InsureMind
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 15
+    options:
+      path: /var/lib/grafana/dashboards

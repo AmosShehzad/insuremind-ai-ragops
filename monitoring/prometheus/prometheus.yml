@@ -1,0 +1,63 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: gateway
+    metrics_path: /metrics
+    dns_sd_configs:
+      - names: [gateway]
+        type: A
+        port: 8000
+
+  - job_name: embedding
+    metrics_path: /metrics
+    dns_sd_configs:
+      - names: [embedding]
+        type: A
+        port: 8001
+
+  - job_name: retrieval
+    metrics_path: /metrics
+    dns_sd_configs:
+      - names: [retrieval]
+        type: A
+        port: 8002
+
+  - job_name: generation
+    metrics_path: /metrics
+    dns_sd_configs:
+      - names: [generation]
+        type: A
+        port: 8003
+
+  - job_name: ingestion
+    metrics_path: /metrics
+    dns_sd_configs:
+      - names: [ingestion]
+        type: A
+        port: 8004
+
+  - job_name: mock_llm
+    metrics_path: /metrics
+    dns_sd_configs:
+      - names: [mock-llm]
+        type: A
+        port: 8005
+
+  - job_name: qdrant
+    metrics_path: /metrics
+    dns_sd_configs:
+      - names:
+          - qdrant-1
+          - qdrant-2
+          - qdrant-3
+        type: A
+        port: 6333
+
+  - job_name: cadvisor
+    static_configs:
+      - targets: [cadvisor:8080]

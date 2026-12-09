@@ -1,0 +1,17 @@
+{
+  "id": null,
+  "uid": "insuremind-ingestion",
+  "title": "InsureMind - Ingestion and Qdrant",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {"id":1,"type":"timeseries","title":"Documents Indexed","gridPos":{"h":8,"w":8,"y":0,"x":0},"datasource":{"type":"prometheus","uid":"prometheus"},"targets":[{"expr":"sum(rate(documents_indexed_total[5m])) by (status)","legendFormat":"{{status}}"}]},
+    {"id":2,"type":"timeseries","title":"Chunks Indexed","gridPos":{"h":8,"w":8,"y":0,"x":8},"datasource":{"type":"prometheus","uid":"prometheus"},"targets":[{"expr":"sum(rate(chunks_indexed_total[5m]))","legendFormat":"chunks/s"}]},
+    {"id":3,"type":"timeseries","title":"Chunks per Second","gridPos":{"h":8,"w":8,"y":0,"x":16},"datasource":{"type":"prometheus","uid":"prometheus"},"targets":[{"expr":"chunks_per_second","legendFormat":"current"}]},
+    {"id":4,"type":"timeseries","title":"Ingestion Duration","gridPos":{"h":8,"w":12,"y":8,"x":0},"datasource":{"type":"prometheus","uid":"prometheus"},"targets":[{"expr":"histogram_quantile(0.95, sum(rate(ingestion_duration_seconds_bucket[5m])) by (le))","legendFormat":"P95 ingestion"}]},
+    {"id":5,"type":"timeseries","title":"Embedding Throughput","gridPos":{"h":8,"w":12,"y":8,"x":12},"datasource":{"type":"prometheus","uid":"prometheus"},"targets":[{"expr":"sum(rate(embedding_texts_total[5m])) by (kind)","legendFormat":"{{kind}}"}]},
+    {"id":6,"type":"timeseries","title":"Qdrant Collection Points","gridPos":{"h":8,"w":12,"y":16,"x":0},"datasource":{"type":"prometheus","uid":"prometheus"},"targets":[{"expr":"qdrant_collections_total_points","legendFormat":"{{name}}"}]},
+    {"id":7,"type":"timeseries","title":"Qdrant Query Latency","gridPos":{"h":8,"w":12,"y":16,"x":12},"datasource":{"type":"prometheus","uid":"prometheus"},"targets":[{"expr":"histogram_quantile(0.95, sum(rate(stage_latency_seconds_bucket{stage=\"retrieve\"}[5m])) by (le))","legendFormat":"P95 retrieval"}]}
+  ]
+}

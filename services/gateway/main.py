@@ -8,9 +8,17 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Response
 import httpx
+from fastapi.responses import Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 
 from shared.logging_utils import get_logger, log_event
+from shared.metrics import (
+    errors_total,
+    http_request_duration_seconds,
+    http_requests_total,
+    stage_latency_seconds,
+)
 from shared.schemas import (
     HealthResponse,
     QueryRequest,
@@ -250,6 +258,11 @@ def health() -> HealthResponse:
     return HealthResponse(status="ok", service=SERVICE_NAME)
 
 
+@app.get("/metrics")
+def metrics() -> Response:
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
 @app.post("/query", response_model=GatewayQueryResponse)
 async def query(payload: QueryRequest, response: Response) -> GatewayQueryResponse:
     sem = _get_query_semaphore()
@@ -272,6 +285,7 @@ async def query(payload: QueryRequest, response: Response) -> GatewayQueryRespon
                 stage_name="embedding",
         )
         embedding_latency_ms = round((time.perf_counter() - emb_start) * 1000, 2)
+        stage_latency_seconds.labels(stage="embed").observe(embedding_latency_ms / 1000)
 
         vectors = emb_data.get("embeddings") or []
         if not vectors or not isinstance(vectors[0], list):
@@ -296,6 +310,7 @@ async def query(payload: QueryRequest, response: Response) -> GatewayQueryRespon
                 stage_name="retrieval",
         )
         retrieval_latency_ms = round((time.perf_counter() - ret_start) * 1000, 2)
+        stage_latency_seconds.labels(stage="retrieve").observe(retrieval_latency_ms / 1000)
 
         chunks = list(ret_data.get("chunks") or [])
         tau = _get_tau()
@@ -325,6 +340,7 @@ async def query(payload: QueryRequest, response: Response) -> GatewayQueryRespon
             stage_name="generation",
                 )
                 generation_latency_ms = round((time.perf_counter() - gen_start) * 1000, 2)
+                stage_latency_seconds.labels(stage="llm").observe(generation_latency_ms / 1000)
 
                 answer = str(gen_data.get("reply") or "").strip()
                 abstained = bool(gen_data.get("abstained")) or (INSUFFICIENT_CONTEXT_TOKEN in answer.upper())
@@ -333,6 +349,17 @@ async def query(payload: QueryRequest, response: Response) -> GatewayQueryRespon
                         citations = []
 
         total_latency_ms = round((time.perf_counter() - total_start) * 1000, 2)
+        http_request_duration_seconds.labels(
+            service=SERVICE_NAME,
+            method="POST",
+            endpoint="/query",
+        ).observe(total_latency_ms / 1000)
+        http_requests_total.labels(
+            service=SERVICE_NAME,
+            method="POST",
+            endpoint="/query",
+            status="200",
+        ).inc()
 
         response.headers["X-Request-ID"] = req_id
         response.headers["X-Embedding-Latency-Ms"] = str(embedding_latency_ms)
