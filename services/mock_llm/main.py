@@ -2,12 +2,19 @@
 import random
 import time
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import Response
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, generate_latest
 from shared.logging_utils import get_logger, log_event
 from shared.schemas import HealthResponse, LLMChatRequest, LLMChatResponse
 
 SERVICE_NAME = "mock-llm"
 app = FastAPI(title="InsureMind Mock LLM Service")
 logger = get_logger(SERVICE_NAME)
+mock_requests_total = Counter(
+    "mock_llm_requests_total",
+    "Mock LLM requests by outcome.",
+    ("outcome",),
+)
 
 
 def _get_delay_ms() -> float:
@@ -31,6 +38,11 @@ def health() -> HealthResponse:
     return HealthResponse(status="ok", service=SERVICE_NAME)
 
 
+@app.get("/metrics")
+def metrics() -> Response:
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
 @app.post("/v1/chat", response_model=LLMChatResponse)
 def chat(payload: LLMChatRequest) -> LLMChatResponse:
     start = time.perf_counter()
@@ -42,6 +54,7 @@ def chat(payload: LLMChatRequest) -> LLMChatResponse:
 
     if error_rate > 0 and random.random() < error_rate:
         elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
+        mock_requests_total.labels(outcome="error").inc()
         log_event(
             logger,
             "error",
@@ -57,6 +70,7 @@ def chat(payload: LLMChatRequest) -> LLMChatResponse:
         "",
     )
     elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
+    mock_requests_total.labels(outcome="success").inc()
     log_event(
         logger,
         "info",

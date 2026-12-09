@@ -8,9 +8,19 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Response
 import httpx
+from fastapi.responses import Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 
 from shared.logging_utils import get_logger, log_event
+from shared.metrics import (
+    errors_total,
+    http_request_duration_seconds,
+    http_requests_total,
+    llm_cost_usd_total,
+    llm_tokens_total,
+    stage_latency_seconds,
+)
 from shared.schemas import HealthResponse, LLMChatRequest, LLMChatResponse
 
 SERVICE_NAME = "generation"
@@ -321,6 +331,11 @@ def health() -> HealthResponse:
     return HealthResponse(status="ok", service=SERVICE_NAME)
 
 
+@app.get("/metrics")
+def metrics() -> Response:
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
 @app.post("/generate", response_model=GenerationResponse)
 def generate(payload: LLMChatRequest, response: Response) -> GenerationResponse:
     start = time.perf_counter()
@@ -351,6 +366,18 @@ def generate(payload: LLMChatRequest, response: Response) -> GenerationResponse:
 
     citations = [] if abstained else parse_citations(reply)
     elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
+    elapsed_seconds = elapsed_ms / 1000
+    stage_latency_seconds.labels(stage="llm").observe(elapsed_seconds)
+    http_request_duration_seconds.labels(
+        service=SERVICE_NAME, method="POST", endpoint="/generate"
+    ).observe(elapsed_seconds)
+    http_requests_total.labels(
+        service=SERVICE_NAME, method="POST", endpoint="/generate", status="200"
+    ).inc()
+    llm_tokens_total.labels(type="prompt").inc(usage.prompt_tokens)
+    llm_tokens_total.labels(type="completion").inc(usage.completion_tokens)
+    llm_tokens_total.labels(type="total").inc(usage.total_tokens)
+    llm_cost_usd_total.inc(usage.total_tokens * 0.000001)
 
     response.headers["X-Prompt-Tokens"] = str(usage.prompt_tokens)
     response.headers["X-Completion-Tokens"] = str(usage.completion_tokens)

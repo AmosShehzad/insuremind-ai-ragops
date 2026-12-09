@@ -38,6 +38,11 @@ RIZWAN_TARGETS = {
     "exclusions": 5,
     "unanswerable": 5,
 }
+AMOS_TARGETS = {
+    "simple_factual": 10,
+    "complex_conditional": 10,
+    "irrelevant": 5,
+}
 
 
 def _read_rows(path: Path) -> tuple[list[tuple[int, dict[str, Any]]], list[str]]:
@@ -121,6 +126,19 @@ def _validate_rows(
             ):
                 errors.append(
                     f"line {line_number}: unanswerable rows must use the required ABSTAIN answer"
+                )
+        elif category == "irrelevant":
+            if source_doc != "none":
+                errors.append(
+                    f"line {line_number}: irrelevant rows must use source_doc='none'"
+                )
+            if (
+                not isinstance(source_page, int)
+                or isinstance(source_page, bool)
+                or source_page != 0
+            ):
+                errors.append(
+                    f"line {line_number}: irrelevant rows must use source_page=0"
                 )
         else:
             if source_doc == "none":
@@ -209,11 +227,6 @@ def main() -> int:
     rows, errors = _read_rows(DATASET_PATH)
     row_errors, category_counts = _validate_rows(rows)
     errors.extend(row_errors)
-    errors.extend(
-        f"line {line_number}: verified_by must be 'rizwan' in dataset.jsonl"
-        for line_number, row in rows
-        if row.get("verified_by") != "rizwan"
-    )
     _print_summary(rows, category_counts)
 
     if errors:
@@ -222,26 +235,36 @@ def main() -> int:
             print(f"- {error}", file=sys.stderr)
 
     verified_rows = [
-        row for _, row in rows if row.get("verified_by") == "rizwan"
+        row for _, row in rows if row.get("verified_by") in {"rizwan", "amos"}
     ]
-    verified_counts = Counter(
+    rizwan_verified_counts = Counter(
         row.get("category")
         for row in verified_rows
+        if row.get("verified_by") == "rizwan"
         if isinstance(row.get("category"), str)
         and row.get("category") in RIZWAN_TARGETS
     )
+    amos_verified_counts = Counter(
+        row.get("category")
+        for row in verified_rows
+        if row.get("verified_by") == "amos"
+        and isinstance(row.get("category"), str)
+        and row.get("category") in AMOS_TARGETS
+    )
     ownership_complete = (
-        len(rows) == 25
-        and len(verified_rows) == 25
-        and all(verified_counts[category] == target for category, target in RIZWAN_TARGETS.items())
+        len(rows) == 50
+        and len(verified_rows) == 50
+        and all(rizwan_verified_counts[category] == target for category, target in RIZWAN_TARGETS.items())
+        and all(amos_verified_counts[category] == target for category, target in AMOS_TARGETS.items())
     )
 
     if not ownership_complete:
         print(
-            "\nRizwan's contribution is incomplete: expected 25 rows "
-            "(5 simple_factual, 10 cross_document, 5 exclusions, "
-            "5 unanswerable), all verified_by='rizwan'; "
-            f"found {len(verified_rows)} Rizwan-verified row(s) "
+            "\nCombined ownership check is incomplete: expected 50 rows "
+            "(Rizwan: 5 simple_factual, 10 cross_document, 5 exclusions, "
+            "5 unanswerable; Amos: 10 simple_factual, 10 complex_conditional, "
+            "5 irrelevant), with each row verified by its owner; "
+            f"found {len(verified_rows)} owner-verified row(s) "
             f"out of {len(rows)} total."
         )
 

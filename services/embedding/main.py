@@ -11,6 +11,11 @@ from fastapi.responses import Response
 from fastembed import TextEmbedding
 from pydantic import BaseModel
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+from shared.metrics import (
+    http_request_duration_seconds,
+    http_requests_total,
+    stage_latency_seconds,
+)
 
 from shared.logging_utils import get_logger, log_event
 
@@ -100,6 +105,14 @@ def embed(payload: EmbedRequest) -> dict[str, Any]:
         vectors = [vector.tolist() for vector in app.state.model.embed(model_texts)]
         embedding_texts_total.labels(kind=kind).inc(num_texts)
         latency_ms = round((time.perf_counter() - start) * 1000, 2)
+        elapsed_seconds = latency_ms / 1000
+        stage_latency_seconds.labels(stage="embed").observe(elapsed_seconds)
+        http_request_duration_seconds.labels(
+            service="embedding", method="POST", endpoint="/embed"
+        ).observe(elapsed_seconds)
+        http_requests_total.labels(
+            service="embedding", method="POST", endpoint="/embed", status="200"
+        ).inc()
         return {
             "embeddings": vectors,
             "model": MODEL_NAME,

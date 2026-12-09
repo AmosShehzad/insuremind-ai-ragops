@@ -8,8 +8,16 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Response
 import httpx
 from qdrant_client import QdrantClient
+from fastapi.responses import Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from shared.logging_utils import get_logger, log_event
+from shared.metrics import (
+    errors_total,
+    http_request_duration_seconds,
+    http_requests_total,
+    stage_latency_seconds,
+)
 from shared.schemas import (
     ChunkMetadata,
     HealthResponse,
@@ -134,6 +142,11 @@ def health() -> HealthResponse:
     return HealthResponse(status="ok", service=SERVICE_NAME)
 
 
+@app.get("/metrics")
+def metrics() -> Response:
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
 @app.post("/retrieve", response_model=RetrievalResponse)
 def retrieve(payload: RetrievePayload, response: Response) -> RetrievalResponse:
     start = time.perf_counter()
@@ -164,6 +177,17 @@ def retrieve(payload: RetrievePayload, response: Response) -> RetrievalResponse:
         raise
     except Exception as exc:
         elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
+        elapsed_seconds = elapsed_ms / 1000
+        stage_latency_seconds.labels(stage="retrieve").observe(elapsed_seconds)
+        http_request_duration_seconds.labels(
+            service=SERVICE_NAME, method="POST", endpoint="/retrieve"
+        ).observe(elapsed_seconds)
+        http_requests_total.labels(
+            service=SERVICE_NAME, method="POST", endpoint="/retrieve", status="502"
+        ).inc()
+        errors_total.labels(
+            service=SERVICE_NAME, stage="retrieve", error="qdrant"
+        ).inc()
         log_event(
             logger,
             "error",
@@ -185,6 +209,14 @@ def retrieve(payload: RetrievePayload, response: Response) -> RetrievalResponse:
         if (chunk := point_to_chunk(pt, idx)) is not None
     ]
     elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
+    elapsed_seconds = elapsed_ms / 1000
+    stage_latency_seconds.labels(stage="retrieve").observe(elapsed_seconds)
+    http_request_duration_seconds.labels(
+        service=SERVICE_NAME, method="POST", endpoint="/retrieve"
+    ).observe(elapsed_seconds)
+    http_requests_total.labels(
+        service=SERVICE_NAME, method="POST", endpoint="/retrieve", status="200"
+    ).inc()
 
     response.headers["X-Retrieval-Count"] = str(len(chunks))
     response.headers["X-Top-K"] = str(payload.top_k)

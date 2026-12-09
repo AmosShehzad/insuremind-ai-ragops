@@ -10,7 +10,13 @@ import uuid
 
 from fastapi import Body, FastAPI, File, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
-from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from prometheus_client import (
+    CONTENT_TYPE_LATEST,
+    Counter,
+    Gauge,
+    Histogram,
+    generate_latest,
+)
 from qdrant_client import QdrantClient
 from qdrant_client.http.exceptions import UnexpectedResponse
 from pydantic import BaseModel
@@ -30,6 +36,32 @@ INGESTION_OVERLAP = int(os.getenv("INGESTION_OVERLAP", "51"))
 WORKER_INDEX = int(os.getenv("WORKER_INDEX", "0"))
 WORKER_COUNT = max(1, int(os.getenv("WORKER_COUNT", "1")))
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+
+documents_indexed_total = Counter(
+    "documents_indexed_total",
+    "Documents processed by ingestion status.",
+    ("status",),
+)
+chunks_indexed_total = Counter(
+    "chunks_indexed_total",
+    "Chunks indexed into the vector store.",
+)
+ingestion_duration_seconds = Histogram(
+    "ingestion_duration_seconds",
+    "PDF ingestion duration in seconds.",
+)
+chunks_per_second = Gauge(
+    "chunks_per_second",
+    "Recent PDF chunk indexing throughput.",
+)
+embedding_latency_seconds = Histogram(
+    "embedding_latency_seconds",
+    "Embedding latency during ingestion.",
+)
+ingestion_errors_total = Counter(
+    "ingestion_errors_total",
+    "PDF ingestion errors.",
+)
 
 
 def owns_file_partition(
@@ -152,6 +184,8 @@ async def ingest(
         response.headers["X-Request-ID"] = request_id
         filename = Path((file.filename or "").replace("\\", "/")).name
         if Path(filename).suffix.lower() != ".pdf":
+            documents_indexed_total.labels(status="failed").inc()
+            ingestion_errors_total.inc()
             return JSONResponse(
                 status_code=400,
                 content={
@@ -167,6 +201,8 @@ async def ingest(
                 content={"error_code": "file_too_large"},
             )
         if not contents.startswith(b"%PDF"):
+            documents_indexed_total.labels(status="failed").inc()
+            ingestion_errors_total.inc()
             return JSONResponse(
                 status_code=400,
                 content={"error_code": "invalid_pdf"},
@@ -187,7 +223,16 @@ async def ingest(
         )
 
         if result["status"] == "failed":
+            documents_indexed_total.labels(status="failed").inc()
+            ingestion_errors_total.inc()
             response.status_code = 400
+        else:
+            documents_indexed_total.labels(status=result["status"]).inc()
+            chunk_count = int(result.get("chunks", 0) or 0)
+            chunks_indexed_total.inc(chunk_count)
+            elapsed_seconds = max(time.perf_counter() - started_at, 0.001)
+            ingestion_duration_seconds.observe(elapsed_seconds)
+            chunks_per_second.set(chunk_count / elapsed_seconds)
         return IngestResponse(
             status=result["status"],
             doc_id=result.get("doc_id"),
