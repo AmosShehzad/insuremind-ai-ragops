@@ -1,0 +1,352 @@
+﻿[
+    {
+        "id":  1,
+        "category":  "simple_factual",
+        "is_abstain_target":  false,
+        "max_score":  0.7705,
+        "question":  "What is an insured covered trip under the domestic air travel policy?"
+    },
+    {
+        "id":  2,
+        "category":  "simple_factual",
+        "is_abstain_target":  false,
+        "max_score":  0.7646,
+        "question":  "How much may the domestic policy compensate for loss of a laptop due to forcible snatching?"
+    },
+    {
+        "id":  3,
+        "category":  "simple_factual",
+        "is_abstain_target":  false,
+        "max_score":  0.711,
+        "question":  "What does the schedule travel wording say is the maximum period for a covered trip?"
+    },
+    {
+        "id":  4,
+        "category":  "simple_factual",
+        "is_abstain_target":  false,
+        "max_score":  0.7324,
+        "question":  "What is the stated insured deductible in the schedule travel wording?"
+    },
+    {
+        "id":  5,
+        "category":  "simple_factual",
+        "is_abstain_target":  false,
+        "max_score":  0.7339,
+        "question":  "How quickly must checked baggage be reported as lost before the schedule benefit treats it as permanently lost?"
+    },
+    {
+        "id":  6,
+        "category":  "simple_factual",
+        "is_abstain_target":  false,
+        "max_score":  0.7657,
+        "question":  "What advance can the assistance company provide after a credit-card loss abroad?"
+    },
+    {
+        "id":  7,
+        "category":  "simple_factual",
+        "is_abstain_target":  false,
+        "max_score":  0.7094,
+        "question":  "What was the domestic policy deductible for every loss in personal accidental benefits?"
+    },
+    {
+        "id":  8,
+        "category":  "simple_factual",
+        "is_abstain_target":  false,
+        "max_score":  0.7094,
+        "question":  "What is the age range described for insureds in the domestic policy general terms?"
+    },
+    {
+        "id":  9,
+        "category":  "simple_factual",
+        "is_abstain_target":  false,
+        "max_score":  0.7674,
+        "question":  "How is accidental death defined in the domestic policy?"
+    },
+    {
+        "id":  10,
+        "category":  "simple_factual",
+        "is_abstain_target":  false,
+        "max_score":  0.639,
+        "question":  "What incident type does the domestic policy identify as forcible snatching?"
+    },
+    {
+        "id":  11,
+        "category":  "complex_conditional",
+        "is_abstain_target":  false,
+        "max_score":  0.7561,
+        "question":  "If checked baggage is lost and the common carrier has already paid, does the domestic policy provide a full additional payment?"
+    },
+    {
+        "id":  12,
+        "category":  "complex_conditional",
+        "is_abstain_target":  false,
+        "max_score":  0.7324,
+        "question":  "When would a laptop damaged by forced entry qualify under the domestic policy?"
+    },
+    {
+        "id":  13,
+        "category":  "complex_conditional",
+        "is_abstain_target":  false,
+        "max_score":  0.6552,
+        "question":  "Does a domestic trip delay qualify if the delay was publicly known before booking?"
+    },
+    {
+        "id":  14,
+        "category":  "complex_conditional",
+        "is_abstain_target":  false,
+        "max_score":  0.7236,
+        "question":  "If an insured requires outpatient treatment after an accidental trip injury, is it payable under the domestic emergency medical benefit?"
+    },
+    {
+        "id":  15,
+        "category":  "complex_conditional",
+        "is_abstain_target":  false,
+        "max_score":  0.7144,
+        "question":  "If a trip is delayed for only 90 minutes, can reasonable additional expenses be claimed under the domestic wording?"
+    },
+    {
+        "id":  16,
+        "category":  "complex_conditional",
+        "is_abstain_target":  false,
+        "max_score":  0.7302,
+        "question":  "Under the schedule wording, will trip cancellation be covered if the reason was reasonably foreseeable before booking?"
+    },
+    {
+        "id":  17,
+        "category":  "complex_conditional",
+        "is_abstain_target":  false,
+        "max_score":  0.6879,
+        "question":  "When does the schedule wording cover emergency dental treatment while abroad?"
+    },
+    {
+        "id":  18,
+        "category":  "complex_conditional",
+        "is_abstain_target":  false,
+        "max_score":  0.739,
+        "question":  "Does the schedule trip-cancellation benefit apply if airline cancellation is caused by a normal cancellation within airline control?"
+    },
+    {
+        "id":  19,
+        "category":  "complex_conditional",
+        "is_abstain_target":  false,
+        "max_score":  0.6932,
+        "question":  "If baggage damage is caused by gradual wear and tear, will the schedule wording compensate it?"
+    },
+    {
+        "id":  20,
+        "category":  "complex_conditional",
+        "is_abstain_target":  false,
+        "max_score":  0.7199,
+        "question":  "Are pregnancy-related cancellation claims covered if delivery is due within two months?"
+    },
+    {
+        "id":  21,
+        "category":  "irrelevant",
+        "is_abstain_target":  true,
+        "max_score":  0.4034,
+        "question":  "What processor should I use for an 4K gaming build?"
+    },
+    {
+        "id":  22,
+        "category":  "irrelevant",
+        "is_abstain_target":  true,
+        "max_score":  0.4444,
+        "question":  "How do I train a convolutional neural network in TensorFlow?"
+    },
+    {
+        "id":  23,
+        "category":  "irrelevant",
+        "is_abstain_target":  true,
+        "max_score":  0.4203,
+        "question":  "What are the top tourist attractions in Paris?"
+    },
+    {
+        "id":  24,
+        "category":  "irrelevant",
+        "is_abstain_target":  true,
+        "max_score":  0.4936,
+        "question":  "How many goals did a football club score in yesterday\u0027s match?"
+    },
+    {
+        "id":  25,
+        "category":  "irrelevant",
+        "is_abstain_target":  true,
+        "max_score":  0.403,
+        "question":  "What is the best recipe for chocolate cake?"
+    },
+    {
+        "id":  26,
+        "category":  "simple_factual",
+        "is_abstain_target":  false,
+        "max_score":  0.7327,
+        "question":  "What is the maximum duration of one covered trip under the domestic air travel policy?"
+    },
+    {
+        "id":  27,
+        "category":  "simple_factual",
+        "is_abstain_target":  false,
+        "max_score":  0.7956,
+        "question":  "How long must a common-carrier cancellation or delay last before the domestic policy covers reasonable additional expenses?"
+    },
+    {
+        "id":  28,
+        "category":  "simple_factual",
+        "is_abstain_target":  false,
+        "max_score":  0.8124,
+        "question":  "Is the insurer primary or secondary for total loss of checked-in baggage under the domestic air travel policy?"
+    },
+    {
+        "id":  29,
+        "category":  "simple_factual",
+        "is_abstain_target":  false,
+        "max_score":  0.7693,
+        "question":  "How much may be advanced after a credit-card loss abroad, and when must it be repaid?"
+    },
+    {
+        "id":  30,
+        "category":  "simple_factual",
+        "is_abstain_target":  false,
+        "max_score":  0.7169,
+        "question":  "What delay qualifies for the schedule wording\u0027s delayed-departure benefit, and what is its stated expense cap?"
+    },
+    {
+        "id":  31,
+        "category":  "cross_document",
+        "is_abstain_target":  false,
+        "max_score":  0.7201,
+        "question":  "How does each travel wording define the geographic start of a covered trip?"
+    },
+    {
+        "id":  32,
+        "category":  "cross_document",
+        "is_abstain_target":  false,
+        "max_score":  0.7066,
+        "question":  "What maximum covered-trip durations do the domestic and schedule travel wordings state?"
+    },
+    {
+        "id":  33,
+        "category":  "cross_document",
+        "is_abstain_target":  false,
+        "max_score":  0.7023,
+        "question":  "Compare the delay thresholds stated for domestic flight-delay expenses and schedule delayed-departure expenses."
+    },
+    {
+        "id":  34,
+        "category":  "cross_document",
+        "is_abstain_target":  false,
+        "max_score":  0.7137,
+        "question":  "How do the two wordings differ in the medical expenses they describe as covered?"
+    },
+    {
+        "id":  35,
+        "category":  "cross_document",
+        "is_abstain_target":  false,
+        "max_score":  0.7175,
+        "question":  "What carrier evidence is required for checked-baggage claims, and how long can the schedule wording require before baggage is considered permanently lost?"
+    },
+    {
+        "id":  36,
+        "category":  "cross_document",
+        "is_abstain_target":  false,
+        "max_score":  0.6551,
+        "question":  "How does the dental coverage described in the schedule wording differ from the domestic wording\u0027s dental provision?"
+    },
+    {
+        "id":  37,
+        "category":  "cross_document",
+        "is_abstain_target":  false,
+        "max_score":  0.6885,
+        "question":  "How do the domestic flight-delay wording and schedule trip-cancellation wording treat events known before booking?"
+    },
+    {
+        "id":  38,
+        "category":  "cross_document",
+        "is_abstain_target":  false,
+        "max_score":  0.7284,
+        "question":  "Which items are excluded from checked-baggage cover in both travel wordings?"
+    },
+    {
+        "id":  39,
+        "category":  "cross_document",
+        "is_abstain_target":  false,
+        "max_score":  0.6464,
+        "question":  "What kinds of sports or activities are restricted by the domestic and schedule personal-accident wordings?"
+    },
+    {
+        "id":  40,
+        "category":  "cross_document",
+        "is_abstain_target":  false,
+        "max_score":  0.7209,
+        "question":  "How do the domestic and schedule wordings describe trip-cancellation-related cover?"
+    },
+    {
+        "id":  41,
+        "category":  "exclusions",
+        "is_abstain_target":  false,
+        "max_score":  0.6804,
+        "question":  "Is outpatient treatment covered under the domestic emergency accidental medical section?"
+    },
+    {
+        "id":  42,
+        "category":  "exclusions",
+        "is_abstain_target":  false,
+        "max_score":  0.7792,
+        "question":  "Is gradual deterioration of a laptop covered under the domestic accidental-damage benefit?"
+    },
+    {
+        "id":  43,
+        "category":  "exclusions",
+        "is_abstain_target":  false,
+        "max_score":  0.7868,
+        "question":  "Does the domestic checked-baggage benefit cover partial loss of items inside the bag?"
+    },
+    {
+        "id":  44,
+        "category":  "exclusions",
+        "is_abstain_target":  false,
+        "max_score":  0.7462,
+        "question":  "What does the schedule wording exclude regarding deterioration or wear to checked baggage?"
+    },
+    {
+        "id":  45,
+        "category":  "exclusions",
+        "is_abstain_target":  false,
+        "max_score":  0.7154,
+        "question":  "When does the schedule wording exclude trip-cancellation claims related to pregnancy?"
+    },
+    {
+        "id":  46,
+        "category":  "unanswerable",
+        "is_abstain_target":  true,
+        "max_score":  0.6948,
+        "question":  "What is the coverage limit for pet insurance under the provided policy documents?"
+    },
+    {
+        "id":  47,
+        "category":  "unanswerable",
+        "is_abstain_target":  true,
+        "max_score":  0.5872,
+        "question":  "Does UBL\u0027s pet insurance cover routine vaccinations, and what annual limit applies?"
+    },
+    {
+        "id":  48,
+        "category":  "unanswerable",
+        "is_abstain_target":  true,
+        "max_score":  0.6347,
+        "question":  "What waiting period applies to pre-existing conditions under UBL pet insurance?"
+    },
+    {
+        "id":  49,
+        "category":  "unanswerable",
+        "is_abstain_target":  true,
+        "max_score":  0.6117,
+        "question":  "What was UBL Insurers\u0027 claim settlement ratio for 2025?"
+    },
+    {
+        "id":  50,
+        "category":  "unanswerable",
+        "is_abstain_target":  true,
+        "max_score":  0.5877,
+        "question":  "How many motor insurance claims did UBL Insurers settle in 2025?"
+    }
+]
