@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from typing import Any
 import urllib.error
 import urllib.request
 
@@ -45,14 +46,20 @@ def main() -> int:
     try:
         info_data = get_json(f"{qdrant_url}/collections/{collection}/cluster")
         info_res = info_data.get("result") or {}
-        shards = info_res.get("shards") or []
+        local_peer = info_res.get("peer_id")
         print("\n=== SHARDS & REPLICA LOCATIONS ===")
-        for shard in shards:
-            shard_id = shard.get("shard_id")
-            replicas = shard.get("replicas") or []
-            print(f"  Shard {shard_id} (replicas={len(replicas)}):")
-            for rep in replicas:
-                print(f"    - peer_id={rep.get('peer_id')} state={rep.get('state')}")
+        by_shard: dict[int, list[tuple[Any, str, str]]] = {}
+        for s in info_res.get("local_shards") or []:
+            sid = s.get("shard_id")
+            by_shard.setdefault(sid, []).append((local_peer, str(s.get("state")), "local"))
+        for s in info_res.get("remote_shards") or []:
+            sid = s.get("shard_id")
+            by_shard.setdefault(sid, []).append((s.get("peer_id"), str(s.get("state")), "remote"))
+        for sid in sorted(by_shard.keys(), key=lambda x: (x is None, x)):
+            reps = by_shard[sid]
+            print(f"  Shard {sid} (replicas={len(reps)}):")
+            for pid, state, loc in reps:
+                print(f"    - peer_id={pid} state={state} ({loc})")
     except Exception as exc:
         print(f"\n(Shard replica detail endpoint note: {exc})")
 
