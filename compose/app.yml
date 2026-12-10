@@ -20,6 +20,7 @@ services:
     build:
       context: ..
       dockerfile: services/gateway/Dockerfile
+    cpus: 1.0
     deploy:
       replicas: 2
       resources:
@@ -53,6 +54,7 @@ services:
     build:
       context: ..
       dockerfile: services/embedding/Dockerfile
+    cpus: 1.0
     deploy:
       replicas: 2
       resources:
@@ -73,6 +75,7 @@ services:
     build:
       context: ..
       dockerfile: services/retrieval/Dockerfile
+    cpus: 1.0
     deploy:
       replicas: 2
       resources:
@@ -102,6 +105,7 @@ services:
     build:
       context: ..
       dockerfile: services/generation/Dockerfile
+    cpus: 1.0
     deploy:
       replicas: 2
       resources:
