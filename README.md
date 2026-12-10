@@ -1,60 +1,69 @@
-# InsureMind AI
+# InsureMind AI RAGOps
 
-A scalable RAGOps-based insurance policy intelligence system.
+Production-oriented Retrieval-Augmented Generation (RAG) and RAGOps pipeline for insurance policy documents, deployed with Docker Compose and instrumented with Prometheus, Grafana, Loki, Alloy, and cAdvisor.
 
-## Project Overview
+![System Architecture](docs/architecture.png)
 
-InsureMind AI uses Retrieval-Augmented Generation (RAG) to answer questions from insurance policy documents with source citations.
+## Architecture & Compose Layout
 
-## API Documentation
+- **compose/infra.yml**: 3-node Qdrant vector cluster (qdrant-1, qdrant-2, qdrant-3) with persistent storage and cluster replication.
+- **compose/app.yml**: Edge reverse proxy (nginx:alpine), API gateway (gateway), embedding service (embedding), retrieval service (retrieval), generation service (generation), ingestion service (ingestion), mock LLM backend (mock-llm), and observability services (prometheus, grafana, loki, alloy, cadvisor).
 
-```bash
-curl -X POST http://localhost:8000/query \
-  -H "Content-Type: application/json" \
-  -d '{"question": "Does the travel insurance policy cover medical emergencies abroad?", "top_k": 5}'
-```
+## Deployment & Ports
 
-The gateway accepts the legacy `query` field as an alias for `question` for backward compatibility. New clients should use `question` per blueprint Â§2.3.
+Start infrastructure and application services from the repository root:
 
-## Team
+  docker compose -f compose/infra.yml up -d
+  docker compose -f compose/app.yml up -d
 
-- Amos Shehzad — Dev A
-- Muhammad Rizwan — Dev B
+| Component / Service | Compose File | Port(s) | Role |
+| :--- | :--- | :--- | :--- |
+| gateway | compose/app.yml | 8000 | Entry API (/query, /health, /metrics) and backpressure (429) |
+| embedding | compose/app.yml | 8001 | Query and document chunk embedding service |
+| retrieval | compose/app.yml | 8002 | Qdrant vector search and abstention filtering |
+| generation | compose/app.yml | 8003 | Grounded answer synthesis using retrieved chunks |
+| ingestion | compose/app.yml | 8004 | PDF validation, chunking, deduplication, and folder ingestion |
+| mock-llm | compose/app.yml | 8005 | Local/simulated LLM endpoint for load and reliability tests |
+| qdrant-1..qdrant-3 | compose/infra.yml | 6333-6335 (qdrant-1), 6333-6334 (qdrant-2, qdrant-3) | Distributed vector database nodes |
+| prometheus | compose/app.yml | 9090 | Metrics scraping and time-series storage |
+| cadvisor | compose/app.yml | 8080 | Container CPU and memory telemetry |
+| loki / alloy | compose/app.yml | 3100 / 12345 | Log collection and querying |
+| grafana | compose/app.yml | 3000 | Dashboards and operational visualization |
 
-## Development Status
+## API & curl Examples
 
-Day 4 ï¿½ Observability implementation, with metrics, Grafana, Loki/Alloy, alerts, and a 50-question evaluation dataset.
+Query an insurance policy question:
 
-## Evaluation Dataset
+  curl -s -X POST http://localhost:8000/query -H "Content-Type: application/json" -d '{"question": "What is covered under home insurance?", "top_k": 3}'
 
-The evaluation dataset uses JSONL: each non-empty line is one JSON object. The row schema contains:
+Ingest a PDF policy document:
 
-- `id`: unique row identifier
-- `category`: one of `simple_factual`, `complex_conditional`, `cross_document`, `exclusions`, `unanswerable`, or `irrelevant`
-- `question`: question text
-- `reference_answer`: free-text reference answer
-- `source_doc`: policy PDF filename
-- `source_page`: positive PDF page number; use a list matching `source_doc` for cross-document rows
-- `verified_by`: reviewer name
-- `verified_at`: verification date in `YYYY-MM-DD` format
+  curl -s -X POST http://localhost:8004/ingest -F "file=@data/raw/Home-Insurance-Policy-Wording.pdf"
 
-Category ownership:
+Check health, indexed documents, and Prometheus metrics:
 
-- Rizwan: 5 `simple_factual`, 10 `cross_document`, 5 `exclusions`, and 5 `unanswerable` questions
-- Amos: 10 `simple_factual`, 10 `complex_conditional`, and 5 `irrelevant` questions
+  curl -s http://localhost:8000/health
+  curl -s http://localhost:8004/documents
+  curl -s http://localhost:8000/metrics | grep requests_rejected_total
 
-For `cross_document` entries, `source_doc` and `source_page` are parallel lists, for example `["policy_a.pdf", "policy_b.pdf"]` and `[4, 12]`. For `unanswerable` entries, use `source_doc: "none"`, `source_page: 0`, and the required `ABSTAIN - this information is not present in the provided policy documents.` reference answer.
+## Scaling & Backpressure (A23)
 
-Amos can use `eval/dataset.amos_template.jsonl` as the schema reference and save completed rows to `eval/dataset.amos.jsonl`.
+- Horizontal & CPU Scaling: Services scale across replicas in compose/app.yml with explicit CPU limits so replicas add real compute capacity.
+- Gateway Backpressure: gateway enforces a concurrency semaphore and bounded wait queue on /query, returning HTTP 429 with Retry-After: 1 and incrementing requests_rejected_total (queue_full and queue_timeout) when overloaded.
 
-Validate Rizwan's dataset with:
+## Troubleshooting
 
-```sh
-python scripts/check_dataset.py
-```
+- LLM Upstream Timeouts (503 / upstream_timeout): Verify mock-llm is running (docker compose ps mock-llm) or external LLM settings are valid; see docs/llm_rate_limits.md.
+- Embedding Timeouts (504 / upstream_timeout): Verify embedding containers are healthy (docker compose ps embedding).
+- Qdrant Cluster or Collection Issues: Check qdrant-1, qdrant-2, and qdrant-3 via docker compose -f compose/infra.yml ps and initialize collections using scripts/init_qdrant.py or scripts/reindex_all.sh.
+- PDF Ingestion Errors (400 / invalid_extension or invalid_pdf): Upload a valid .pdf file starting with %PDF and containing extractable text.
 
-On Day 5, generate the combined dataset with:
+## Dataset & Evaluation
 
-```sh
-cat eval/dataset.jsonl eval/dataset.amos.jsonl > eval/dataset_full.jsonl
-```
+- Source Policies (data/raw/): Domestic-Air-Travel-Policy-Wording.pdf, Home-Insurance-Policy-Wording.pdf, Motor-Insurance-Policy-Wording.pdf, and Policy-Wording-ScheduleEx.-Countries.pdf.
+- Evaluation Suite (eval/ & scripts/): Uses eval/dataset.jsonl with scripts/run_eval.py, scripts/tune_tau.py, and scripts/score_ragas.py, saving outputs in eval/results/ and threshold analysis in docs/evidence/day5/.
+
+## Experiment & Reliability Results
+
+- Reliability Suite (A24 & R27): All 7 failure scenarios have scripts in tests/reliability/, logs in tests/reliability/logs/, and a summary table in docs/reliability_results.md.
+- Load, Ingestion & Rate-Limit Evidence: See docs/evidence/day6/a20_loadtest.md, docs/evidence/day6/a21_bottleneck_tuning.md, docs/llm_rate_limits.md, and charts in docs/figures/.
