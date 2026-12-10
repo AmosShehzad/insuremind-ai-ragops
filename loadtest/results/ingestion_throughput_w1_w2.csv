@@ -1,0 +1,3 @@
+workers,documents,chunks,elapsed_sec,docs_per_sec,chunks_per_sec
+1,4,123,0.0879,45.5232,1399.8398
+2,4,123,0.0715,55.9675,1721.0018
