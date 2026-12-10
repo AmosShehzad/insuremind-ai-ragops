@@ -1,0 +1,4 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+POST,POST /query [irrelevant],CatchResponseError('HTTP 0: '),58,2026-12-10T12:57:09Z,2026-12-10T13:00:01Z
+POST,POST /query [unanswerable],CatchResponseError('HTTP 0: '),52,2026-12-10T12:57:15Z,2026-12-10T13:00:03Z
+POST,POST /query [answerable],CatchResponseError('HTTP 0: '),394,2026-12-10T12:57:08Z,2026-12-10T13:00:05Z
