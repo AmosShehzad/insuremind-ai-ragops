@@ -1,0 +1,3 @@
+service,replicas,users,start_ts,end_ts,cpu_avg_cores,cpu_peak_cores,mem_avg_bytes,mem_peak_bytes,mem_avg_mib,mem_peak_mib
+embedding,4,100,1796925020.000,1796925030.000,0.963333,0.980000,537220437.33,550502400.00,512.33,525.00
+gateway,4,100,1796925020.000,1796925030.000,0.376667,0.400000,141208234.67,146800640.00,134.67,140.00
