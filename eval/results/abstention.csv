@@ -1,0 +1,2 @@
+config,total_rows,answerable_total,unanswerable_or_irrelevant_total,correct_abstentions,correct_abstention_rate,false_abstentions,false_abstention_rate,answerable_non_abstained,faithfulness,answer_relevancy,context_precision,context_recall,answer_correctness,faithfulness_scored_n,answer_relevancy_scored_n,context_precision_scored_n,context_recall_scored_n,answer_correctness_scored_n
+baseline,45,40,5,5,1.0,19,0.475,21,0.4028,0.7575,0.1667,0.0,0.2777,6,6,6,5,5

@@ -1,0 +1,27 @@
+{
+  "faithfulness": {
+    "mean_row_stdev": 0.3536,
+    "max_row_range": 1.0,
+    "n_rows": 2
+  },
+  "answer_relevancy": {
+    "mean_row_stdev": 0.0029,
+    "max_row_range": 0.0083,
+    "n_rows": 2
+  },
+  "context_precision": {
+    "mean_row_stdev": 0.0,
+    "max_row_range": 0.0,
+    "n_rows": 2
+  },
+  "context_recall": {
+    "mean_row_stdev": 0.0,
+    "max_row_range": 0.0,
+    "n_rows": 2
+  },
+  "answer_correctness": {
+    "mean_row_stdev": 0.0,
+    "max_row_range": 0.0,
+    "n_rows": 2
+  }
+}

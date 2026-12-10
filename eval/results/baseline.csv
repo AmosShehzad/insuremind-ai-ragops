@@ -1,0 +1,2 @@
+config,chunk_size,overlap_pct,top_k,rows_evaluated,faithfulness,answer_relevancy,context_precision,context_recall,answer_correctness,client_latency_mean_ms,client_latency_p95_ms,gateway_total_latency_mean_ms,total_tokens,avg_tokens_per_query,total_cost_usd
+baseline,512,10,5,45,0.4028,0.6148,0.1667,0.0,0.4955,626.1758,2524.25,581.8644,,,
