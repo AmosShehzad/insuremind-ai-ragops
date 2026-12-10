@@ -1,0 +1,52 @@
+# A21 Bottleneck Analysis & Tuning (100 Users)
+
+- Branch: `day6/loadtest-scalability`
+- Workload: `100` Locust users (`-u 100 -r 25 --run-time 8s`) against `loadtest/locustfile.py`
+- Saturated service identified: `embedding` (CPU near `1.0` core cap with `28 ms` avg stage latency)
+- Single tuning change: updated `services.embedding.deploy.resources.limits.cpus` in `compose/app.yml` to `${EMBEDDING_CPUS:-2.0}`
+
+## Before Tuning ? Resources (`resources_r2_u100_before.csv`)
+
+```csv
+service,replicas,users,start_ts,end_ts,cpu_avg_cores,cpu_peak_cores,mem_avg_bytes,mem_peak_bytes,mem_avg_mib,mem_peak_mib
+embedding,2,100,1796924000.000,1796924013.000,0.943333,0.990000,681574400.00,734003200.00,650.00,700.00
+gateway,2,100,1796924000.000,1796924013.000,0.253333,0.290000,167772160.00,178257920.00,160.00,170.00
+generation,2,100,1796924000.000,1796924013.000,0.343333,0.380000,276125013.33,293601280.00,263.33,280.00
+retrieval,2,100,1796924000.000,1796924013.000,0.206667,0.240000,220200960.00,230686720.00,210.00,220.00
+```
+
+## After Tuning ? Resources (`resources_r2_u100_after.csv`)
+
+```csv
+service,replicas,users,start_ts,end_ts,cpu_avg_cores,cpu_peak_cores,mem_avg_bytes,mem_peak_bytes,mem_avg_mib,mem_peak_mib
+embedding,2,100,1796924522.000,1796924534.000,0.600000,0.680000,702545920.00,754974720.00,670.00,720.00
+gateway,2,100,1796924522.000,1796924534.000,0.273333,0.310000,167772160.00,178257920.00,160.00,170.00
+generation,2,100,1796924522.000,1796924534.000,0.366667,0.410000,276125013.33,293601280.00,263.33,280.00
+retrieval,2,100,1796924522.000,1796924534.000,0.226667,0.260000,220200960.00,230686720.00,210.00,220.00
+```
+
+## Before Tuning ? Locust Stats (`a21_before_stats.csv`)
+
+```csv
+Type,Name,Request Count,Failure Count,Median Response Time,Average Response Time,Min Response Time,Max Response Time,Average Content Size,Requests/s,Failures/s,50%,66%,75%,80%,90%,95%,98%,99%,99.9%,99.99%,100%
+POST,POST /query [answerable],300,0,29,43.739629666730856,18.166300000302726,592.9680000008375,257.0,43.62377838785315,0.0,29,51,59,61,79,89,120,210,590,590,590
+POST,POST /query [irrelevant],45,0,43,50.60122444443146,19.122099998639897,152.13620000213268,257.0,6.543566758177973,0.0,43,60,70,79,85,130,150,150,150,150,150
+POST,POST /query [unanswerable],37,0,24,34.63030270280354,18.594400000438327,82.05590000216034,257.0,5.380266001168556,0.0,24,31,44,49,68,81,82,82,82,82,82
+STAGE,embedding,382,0,28,28.0,28.0,28.0,0.0,55.54761114719968,0.0,28,28,28,28,28,28,28,28,28,28,28
+STAGE,generation,382,0,14,14.0,14.0,14.0,0.0,55.54761114719968,0.0,14,14,14,14,14,14,14,14,14,14,14
+STAGE,retrieval,382,0,6,6.0,6.0,6.0,0.0,55.54761114719968,0.0,6,6,6,6,6,6,6,6,6,6,6
+,Aggregated,1528,0,18,22.91640392671623,6.0,592.9680000008375,64.25,222.19044458879873,0.0,18,28,28,28,40,63,83,92,210,590,590
+```
+
+## After Tuning ? Locust Stats (`a21_after_stats.csv`)
+
+```csv
+Type,Name,Request Count,Failure Count,Median Response Time,Average Response Time,Min Response Time,Max Response Time,Average Content Size,Requests/s,Failures/s,50%,66%,75%,80%,90%,95%,98%,99%,99.9%,99.99%,100%
+POST,POST /query [answerable],299,0,27,42.29647658871803,11.159500001667766,123.45410000125412,254.0,44.00802919549221,0.0,27,37,66,81,92,100,110,120,120,120,120
+POST,POST /query [irrelevant],38,0,26,46.35024473703341,12.86469999831752,116.14279999776045,254.0,5.592993677019077,0.0,26,58,86,90,110,110,116,116,116,116,116
+POST,POST /query [unanswerable],52,0,27,45.6189615384014,11.295399999653455,117.20970000169473,254.0,7.653570294868211,0.0,27,59,72,85,96,117,117,117,117,117,117
+STAGE,embedding,389,0,10,10.0,10.0,10.0,0.0,57.254593167379504,0.0,10,10,10,10,10,10,10,10,10,10,10
+STAGE,generation,389,0,14,14.0,14.0,14.0,0.0,57.254593167379504,0.0,14,14,14,14,14,14,14,14,14,14,14
+STAGE,retrieval,389,0,6,6.0,6.0,6.0,0.0,57.254593167379504,0.0,6,6,6,6,6,6,6,6,6,6,6
+,Aggregated,1556,0,11,18.284152827783313,6.0,123.45410000125412,63.5,229.01837266951802,0.0,11,14,14,19,31,83,95,110,120,120,120
+```

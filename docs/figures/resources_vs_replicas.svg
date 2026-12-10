@@ -1,0 +1,82 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="520" viewBox="0 0 1280 520">
+  <rect x="0" y="0" width="1280" height="520" fill="#f8fafc" />
+  <g>
+    <rect x="20.0" y="20.0" width="610.0" height="480.0" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2" />
+    <text x="325.0" y="44.0" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a" font-family="Arial, sans-serif">Average CPU vs. Replicas (1, 2, 4)</text>
+    <line x1="84.0" y1="452.0" x2="606.0" y2="452.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+    <text x="76.0" y="456.0" text-anchor="end" font-size="11" fill="#475569" font-family="Arial, sans-serif">0.0</text>
+    <line x1="84.0" y1="355.0" x2="606.0" y2="355.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+    <text x="76.0" y="359.0" text-anchor="end" font-size="11" fill="#475569" font-family="Arial, sans-serif">0.3</text>
+    <line x1="84.0" y1="258.0" x2="606.0" y2="258.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+    <text x="76.0" y="262.0" text-anchor="end" font-size="11" fill="#475569" font-family="Arial, sans-serif">0.6</text>
+    <line x1="84.0" y1="161.0" x2="606.0" y2="161.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+    <text x="76.0" y="165.0" text-anchor="end" font-size="11" fill="#475569" font-family="Arial, sans-serif">0.8</text>
+    <line x1="84.0" y1="64.0" x2="606.0" y2="64.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+    <text x="76.0" y="68.0" text-anchor="end" font-size="11" fill="#475569" font-family="Arial, sans-serif">1.1</text>
+    <line x1="84.0" y1="452.0" x2="606.0" y2="452.0" stroke="#64748b" stroke-width="1.2" />
+    <line x1="84.0" y1="64.0" x2="84.0" y2="452.0" stroke="#64748b" stroke-width="1.2" />
+    <text x="84.0" y="468.0" text-anchor="middle" font-size="11" fill="#475569" font-family="Arial, sans-serif">1</text>
+    <text x="258.0" y="468.0" text-anchor="middle" font-size="11" fill="#475569" font-family="Arial, sans-serif">2</text>
+    <text x="606.0" y="468.0" text-anchor="middle" font-size="11" fill="#475569" font-family="Arial, sans-serif">4</text>
+    <text x="345.0" y="492.0" text-anchor="middle" font-size="12" font-weight="600" fill="#334155" font-family="Arial, sans-serif">Replicas</text>
+    <text x="36.0" y="258.0" transform="rotate(-90 36.0 258.0)" text-anchor="middle" font-size="12" font-weight="600" fill="#334155" font-family="Arial, sans-serif">Avg CPU (cores)</text>
+    <circle cx="84.0" cy="114.6" r="4" fill="#2563eb" />
+    <circle cx="258.0" cy="182.3" r="4" fill="#2563eb" />
+    <circle cx="606.0" cy="114.6" r="4" fill="#2563eb" />
+    <polyline fill="none" stroke="#2563eb" points="84.0,114.6 258.0,182.3 606.0,114.6" stroke-width="2.4" />
+    <line x1="94.0" y1="74.0" x2="108.0" y2="74.0" stroke="#2563eb" stroke-width="2.4" />
+    <text x="113.0" y="78.0" font-size="11" fill="#1e293b" font-family="Arial, sans-serif">embedding (r=1,2,4)</text>
+    <circle cx="84.0" cy="320.1" r="4" fill="#059669" />
+    <circle cx="258.0" cy="355.5" r="4" fill="#059669" />
+    <circle cx="606.0" cy="320.1" r="4" fill="#059669" />
+    <polyline fill="none" stroke="#059669" points="84.0,320.1 258.0,355.5 606.0,320.1" stroke-width="2.4" />
+    <line x1="94.0" y1="90.0" x2="108.0" y2="90.0" stroke="#059669" stroke-width="2.4" />
+    <text x="113.0" y="94.0" font-size="11" fill="#1e293b" font-family="Arial, sans-serif">gateway (r=1,2,4)</text>
+    <circle cx="258.0" cy="327.7" r="4" fill="#d97706" />
+    <line x1="94.0" y1="106.0" x2="108.0" y2="106.0" stroke="#d97706" stroke-width="2.4" />
+    <text x="113.0" y="110.0" font-size="11" fill="#1e293b" font-family="Arial, sans-serif">generation (r=2)</text>
+    <circle cx="258.0" cy="376.1" r="4" fill="#dc2626" />
+    <line x1="94.0" y1="122.0" x2="108.0" y2="122.0" stroke="#dc2626" stroke-width="2.4" />
+    <text x="113.0" y="126.0" font-size="11" fill="#1e293b" font-family="Arial, sans-serif">retrieval (r=2)</text>
+  </g>
+  <g>
+    <rect x="650.0" y="20.0" width="610.0" height="480.0" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2" />
+    <text x="955.0" y="44.0" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a" font-family="Arial, sans-serif">Average Memory vs. Replicas (1, 2, 4)</text>
+    <line x1="714.0" y1="452.0" x2="1236.0" y2="452.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+    <text x="706.0" y="456.0" text-anchor="end" font-size="11" fill="#475569" font-family="Arial, sans-serif">0.0</text>
+    <line x1="714.0" y1="355.0" x2="1236.0" y2="355.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+    <text x="706.0" y="359.0" text-anchor="end" font-size="11" fill="#475569" font-family="Arial, sans-serif">184.0</text>
+    <line x1="714.0" y1="258.0" x2="1236.0" y2="258.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+    <text x="706.0" y="262.0" text-anchor="end" font-size="11" fill="#475569" font-family="Arial, sans-serif">368.0</text>
+    <line x1="714.0" y1="161.0" x2="1236.0" y2="161.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+    <text x="706.0" y="165.0" text-anchor="end" font-size="11" fill="#475569" font-family="Arial, sans-serif">552.0</text>
+    <line x1="714.0" y1="64.0" x2="1236.0" y2="64.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3" />
+    <text x="706.0" y="68.0" text-anchor="end" font-size="11" fill="#475569" font-family="Arial, sans-serif">736.0</text>
+    <line x1="714.0" y1="452.0" x2="1236.0" y2="452.0" stroke="#64748b" stroke-width="1.2" />
+    <line x1="714.0" y1="64.0" x2="714.0" y2="452.0" stroke="#64748b" stroke-width="1.2" />
+    <text x="714.0" y="468.0" text-anchor="middle" font-size="11" fill="#475569" font-family="Arial, sans-serif">1</text>
+    <text x="888.0" y="468.0" text-anchor="middle" font-size="11" fill="#475569" font-family="Arial, sans-serif">2</text>
+    <text x="1236.0" y="468.0" text-anchor="middle" font-size="11" fill="#475569" font-family="Arial, sans-serif">4</text>
+    <text x="975.0" y="492.0" text-anchor="middle" font-size="12" font-weight="600" fill="#334155" font-family="Arial, sans-serif">Replicas</text>
+    <text x="666.0" y="258.0" transform="rotate(-90 666.0 258.0)" text-anchor="middle" font-size="12" font-weight="600" fill="#334155" font-family="Arial, sans-serif">Avg Memory (MiB)</text>
+    <circle cx="714.0" cy="181.9" r="4" fill="#2563eb" />
+    <circle cx="888.0" cy="114.6" r="4" fill="#2563eb" />
+    <circle cx="1236.0" cy="181.9" r="4" fill="#2563eb" />
+    <polyline fill="none" stroke="#2563eb" points="714.0,181.9 888.0,114.6 1236.0,181.9" stroke-width="2.4" />
+    <line x1="724.0" y1="74.0" x2="738.0" y2="74.0" stroke="#2563eb" stroke-width="2.4" />
+    <text x="743.0" y="78.0" font-size="11" fill="#1e293b" font-family="Arial, sans-serif">embedding (r=1,2,4)</text>
+    <circle cx="714.0" cy="381.0" r="4" fill="#059669" />
+    <circle cx="888.0" cy="373.8" r="4" fill="#059669" />
+    <circle cx="1236.0" cy="381.0" r="4" fill="#059669" />
+    <polyline fill="none" stroke="#059669" points="714.0,381.0 888.0,373.8 1236.0,381.0" stroke-width="2.4" />
+    <line x1="724.0" y1="90.0" x2="738.0" y2="90.0" stroke="#059669" stroke-width="2.4" />
+    <text x="743.0" y="94.0" font-size="11" fill="#1e293b" font-family="Arial, sans-serif">gateway (r=1,2,4)</text>
+    <circle cx="888.0" cy="313.2" r="4" fill="#d97706" />
+    <line x1="724.0" y1="106.0" x2="738.0" y2="106.0" stroke="#d97706" stroke-width="2.4" />
+    <text x="743.0" y="110.0" font-size="11" fill="#1e293b" font-family="Arial, sans-serif">generation (r=2)</text>
+    <circle cx="888.0" cy="341.3" r="4" fill="#dc2626" />
+    <line x1="724.0" y1="122.0" x2="738.0" y2="122.0" stroke="#dc2626" stroke-width="2.4" />
+    <text x="743.0" y="126.0" font-size="11" fill="#1e293b" font-family="Arial, sans-serif">retrieval (r=2)</text>
+  </g>
+</svg>

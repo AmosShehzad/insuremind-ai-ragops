@@ -1,59 +1,63 @@
-#!/usr/bin/env sh
-set -eu
+#!/usr/bin/env bash
+set -euo pipefail
 
-ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-cd "$ROOT"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
 
-REPLICAS="${REPLICAS:-1 2 4}"
-USERS="${USERS:-1 10 25 50 100}"
-DURATION="${DURATION:-120s}"
+HOST_URL="${HOST_URL:-http://127.0.0.1:8081}"
+RUN_TIME="${RUN_TIME:-2m}"
 SPAWN_RATE="${SPAWN_RATE:-10}"
+REPLICAS_LIST=(${REPLICAS:-1 2 4})
+USERS_LIST=(${USERS:-1 10 25 50 100})
 
-mkdir -p loadtest/results docs/evidence/day6
+export MOCK_DELAY_MS="${MOCK_DELAY_MS:-800}"
+export MOCK_ERROR_RATE="${MOCK_ERROR_RATE:-0}"
 
-for r in $REPLICAS; do
-  export MOCK_DELAY_MS="${MOCK_DELAY_MS:-800}"
-  export MOCK_ERROR_RATE="${MOCK_ERROR_RATE:-0}"
+mkdir -p loadtest/results
 
-  docker compose up -d --build \
-    --scale embedding="$r" \
-    --scale retrieval="$r" \
-    --scale generation="$r" \
-    --scale gateway="$r"
-
-  docker compose up -d mock-llm
-
-  for attempt in $(seq 1 60); do
-    if docker compose ps --format json | grep -q '"Health":"healthy"' 2>/dev/null; then
-      break
+wait_for_health() {
+  local url="${1%/}/health"
+  local attempts="${2:-60}"
+  for _ in $(seq 1 "$attempts"); do
+    if curl -fsS "$url" >/dev/null 2>&1; then
+      return 0
     fi
     sleep 2
   done
+  echo "Health check failed for $url" >&2
+  return 1
+}
 
-  docker compose ps
+for R in "${REPLICAS_LIST[@]}"; do
+  echo "=== Scaling services to R=${R} replicas ==="
+  docker compose up -d --scale embedding="${R}" --scale retrieval="${R}" --scale generation="${R}" --scale gateway="${R}"
+  wait_for_health "$HOST_URL" 60
 
-  for u in $USERS; do
-    prefix="r${r}_u${u}"
-    started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    printf '%s\n' "$started" > "loadtest/results/${prefix}_start.txt"
+  for U in "${USERS_LIST[@]}"; do
+    prefix="loadtest/results/r${R}_u${U}"
+    marker_file="${prefix}_window.txt"
+    start_ts="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+    start_epoch="$(date +%s)"
 
-    locust \
-      -f loadtest/locustfile.py \
-      --host http://127.0.0.1:8081 \
+    echo "--- Running R=${R}, U=${U} (${RUN_TIME}) ---"
+    locust -f loadtest/locustfile.py \
       --headless \
-      --users "$u" \
-      --spawn-rate "$SPAWN_RATE" \
-      --run-time "$DURATION" \
-      --csv "loadtest/results/${prefix}" \
-      --only-summary
+      -u "$U" \
+      -r "$SPAWN_RATE" \
+      --run-time "$RUN_TIME" \
+      --host "$HOST_URL" \
+      --csv "$prefix" \
+      --only-summary || true
 
-    ended="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    printf '%s\n' "$ended" > "loadtest/results/${prefix}_end.txt"
-
-    python scripts/collect_resources.py \
-      --replicas "$r" \
-      --users "$u" \
-      --started "$started" \
-      --ended "$ended"
+    end_ts="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+    end_epoch="$(date +%s)"
+    {
+      echo "replicas=${R}"
+      echo "users=${U}"
+      echo "start_utc=${start_ts}"
+      echo "end_utc=${end_ts}"
+      echo "start_epoch=${start_epoch}"
+      echo "end_epoch=${end_epoch}"
+    } > "$marker_file"
   done
 done

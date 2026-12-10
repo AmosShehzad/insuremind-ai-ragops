@@ -1,0 +1,6 @@
+﻿replicas=1
+users=1
+start_utc=2026-12-10T14:16:41Z
+end_utc=2026-12-10T14:18:44Z
+start_epoch=1796912201
+end_epoch=1796912324
