@@ -84,6 +84,19 @@ def _post_with_bounded_retries_sync(
         try:
             with httpx.Client(timeout=httpx.Timeout(min(timeout_s, 1.5), connect=min(1.0, timeout_s)), limits=httpx.Limits(max_keepalive_connections=0, keepalive_expiry=0.0), headers={"Connection": "close"}) as client:
                 resp = client.post(url, headers=headers, json=json_body)
+            if resp.status_code == 429:
+                if attempt < MAX_RETRIES:
+                    time.sleep(RETRY_BACKOFFS_S[attempt])
+                    continue
+                raise HTTPException(
+                    status_code=503,
+                    detail={
+                        "error": "rate_limited",
+                        "service": target_name,
+                        "reason": "upstream returned HTTP 429",
+                        "request_id": request_id,
+                    },
+                )
             if resp.status_code >= 500:
                 last_kind = "5xx"
                 last_detail = f"{target_name} returned HTTP {resp.status_code}"
@@ -117,6 +130,19 @@ def _post_with_bounded_retries_sync(
             ) from exc
         except httpx.HTTPStatusError as exc:
             status_code = exc.response.status_code if exc.response is not None else 502
+            if status_code == 429:
+                if attempt < MAX_RETRIES:
+                    time.sleep(RETRY_BACKOFFS_S[attempt])
+                    continue
+                raise HTTPException(
+                    status_code=503,
+                    detail={
+                        "error": "rate_limited",
+                        "service": target_name,
+                        "reason": "upstream returned HTTP 429",
+                        "request_id": request_id,
+                    },
+                ) from exc
             if status_code >= 500:
                 last_kind = "5xx"
                 last_detail = f"{target_name} returned HTTP {status_code}"
