@@ -57,7 +57,7 @@ services:
       replicas: 2
       resources:
         limits:
-          cpus: ${SERVICE_CPUS:-1.0}
+          cpus: ${EMBEDDING_CPUS:-2.0}
     healthcheck:
       test:
       - CMD
